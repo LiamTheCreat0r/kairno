@@ -20,7 +20,8 @@ class DayScreen extends StatelessWidget {
       // La scène n'est pas reconstruite à chaque changement d'état.
       child: scene,
       builder: (context, scene) {
-        final night = day.state.isComplete && day.atCamp;
+        // La nuit tombe avant l'arrivée au bivouac.
+        final night = day.state.isComplete;
         return AnnotatedRegion<SystemUiOverlayStyle>(
           value: night ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
           child: Scaffold(
