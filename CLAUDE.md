@@ -2,7 +2,7 @@
 
 Appli mobile (Flutter) de suivi d'habitudes, ludique et contemplative. Un randonneur monte une montagne : tes objectifs du jour le font progresser. L'interface est en français, on se tutoie.
 
-État : prototype web terminé (`kairno_3d.html`), projet Flutter à créer. Le nom « Kairno » est provisoire (applis proches : Kairn, KAIRO, Kairo ; vérification INPI à faire).
+État : la scène tourne dans l'appli Flutter (WebView), pilotée par un écran provisoire, sans sauvegarde. Le prototype web `kairno_3d.html` reste comme référence, ne pas le modifier. Le nom « Kairno » est provisoire (applis proches : Kairn, KAIRO, Kairo ; vérification INPI à faire).
 
 ## Règles du jeu
 
@@ -26,45 +26,48 @@ Appli mobile (Flutter) de suivi d'habitudes, ludique et contemplative. Un randon
 
 Pistes rejetées, ne pas y revenir : claymorphism, escalade de paroi, vue très large ou très proche.
 
-## La scène : `kairno_3d.html`
+## La scène : `assets/scene/`
 
-Page autonome, Three.js r128 (chargé depuis cdnjs) et deux polices Google. Tout est généré en code, aucun modèle 3D.
+`index.html`, `scene.js` et Three.js r128 embarqué. Tout est généré en code, aucun modèle 3D, aucun texte.
 
-Repères dans le script :
-- `HABITS` : liste des objectifs, en dur pour l'instant ; `GRADE`, `METERS`, `SPAN` : pente, mètres par objectif, amplitude à l'écran
-- `S` : état `{done, day, base, seed, mode}`, `mode` vaut `walk` ou `storm`
+Repères dans `scene.js` :
+- `S` : dernier état reçu de Flutter ; `GRADE`, `SPAN` : pente, amplitude à l'écran
 - `chunk()`, `stream()` : terrain créé devant, effacé derrière
-- `pitchCamp()`, `addCairn()` : bivouac et cairns
+- `pitchCamp()`, `addCairn()`, `dropCairn()` : bivouac et cairns
 - `step()`, `solve()` : pas et cinématique inverse des membres
-- `post` : shader de tramage ; `frame()` : boucle d'animation ; `ui()` : interface HTML
-- `window.claude?.hot` : propre à l'hébergement du prototype, à retirer
-- `window.__f`, `window.__x` : compteurs de test, à retirer
+- `post` : shader de tramage ; `update()`, `draw()`, `tick()` : animation, rendu, boucle à 30 images/s
+- `setState()` : compare à l'ancien état pour animer ; le tout premier état s'affiche sans animation
 
-## Architecture prévue
+## Architecture
 
 WebView d'abord, pour valider l'idée vite. Migration vers `flutter_scene` à étudier plus tard.
 
 - **Flutter** : objectifs, boutons, altitude, textes, rappels, sauvegarde. Source de vérité de l'état.
-- **WebView** : seulement la montagne. Retirer `#hud`, `#panel` et le cadre de téléphone.
-- Pont à créer (n'existe pas encore) :
-  - Flutter vers scène : `setState({done, day, base, seed, mode})`, `pause()`, `resume()`
-  - scène vers Flutter : `ready`, `arrivedAtCamp`
+- **WebView** : seulement la montagne.
+- `lib/day/` : `DayState`, `DayController` (règles du jeu), écran provisoire
+- `lib/scene/` : `SceneBridge` (pont, testable sans WebView), `SceneView`
+- Le pont :
+  - Flutter vers scène : `kairno.setState({done, day, base, seed, mode})`, `pause()`, `resume()`, `stats(actif)`
+  - scène vers Flutter, en JSON sur le canal `KairnoBridge` : `ready`, `arrivedAtCamp` (aussi après une tempête), `stats`, `error`
+- Le panneau garde une hauteur constante, pour ne pas redimensionner la scène en pleine marche.
+
+Tester sur un téléphone : `flutter run --profile` (affiche images/s et temps de calcul par image ; absent en release).
 
 ## Contraintes
 
 - Batterie : viser 30 images/s, mettre en pause en arrière-plan ou quand la scène est masquée.
-- Embarquer Three.js et les polices dans les assets, pour marcher hors ligne.
+- Doit marcher hors ligne : Three.js et les polices sont dans les assets.
 - Respecter la réduction des animations (déjà gérée par `prefers-reduced-motion`).
-- Jamais testé sur un vrai téléphone : mesurer fluidité et chauffe dès la première version.
+- Testé sur émulateur Android seulement : fluidité et chauffe restent à mesurer sur un vrai téléphone.
 
 ## Étapes
 
-1. Créer le projet Flutter et ranger la scène dans `assets/scene/`.
-2. Isoler la scène, écrire le pont, l'afficher en WebView et tester sur un vrai téléphone.
+1. (fait) Créer le projet Flutter et ranger la scène dans `assets/scene/`.
+2. (fait, sauf l'essai sur un vrai téléphone) Isoler la scène, écrire le pont, l'afficher en WebView.
 3. Écran du jour en widgets Flutter, avec sauvegarde locale.
 4. Création et modification des objectifs, jours de repos, passage automatique au jour suivant.
 5. Rappels.
 
 ## À décider
 
-Android, iPhone ou les deux ; nombre maximum d'objectifs ; règle exacte des jours de repos ; heure de fin de journée.
+Android d'abord, iPhone ensuite ou non ; nombre maximum d'objectifs ; règle exacte des jours de repos ; heure de fin de journée.
