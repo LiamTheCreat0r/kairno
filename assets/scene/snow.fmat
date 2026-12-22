@@ -1,0 +1,40 @@
+// Flocons placés par la carte graphique. Chaque flocon est un petit carré :
+// position = trois nombres au hasard, uv = coin, uv1.x = vitesse.
+material {
+  name: "Snow",
+  shading_model: unlit,
+  culling: none,
+  parameters: [
+    { type: vec3, name: center, default: [0.0, 0.0, 0.0] },
+    { type: float, name: radius, default: 20.0 },
+    { type: vec3, name: right, default: [1.0, 0.0, 0.0] },
+    { type: float, name: size, default: 0.001 },
+    { type: vec3, name: up, default: [0.0, 1.0, 0.0] },
+    { type: float, name: share, default: 0.3 },
+    { type: vec2, name: wind, default: [0.0, 0.0] },
+  ],
+}
+
+vertex {
+  void Vertex(inout VertexInputs vertex) {
+    highp vec3 seed = vertex.position;
+    highp float speed = vertex.uv1.x;
+    highp float r = material_params.radius;
+    highp vec3 p = material_params.center + vec3(
+        (fract(seed.x - material_params.wind.x * speed -
+               material_params.center.x / (r * 1.6)) - 0.5) * r * 1.6,
+        (fract(seed.y - material_params.wind.y * speed) - 0.5) * r * 1.3,
+        1.0 + seed.z * r * 0.7);
+    // uv1.y est le rang du flocon : on n'en montre qu'une part.
+    highp float size = vertex.uv1.y < material_params.share
+        ? material_params.size * length(vertex.camera_position - p) : 0.0;
+    vertex.world_position = p +
+        (material_params.right * vertex.uv.x + material_params.up * vertex.uv.y) * size;
+  }
+}
+
+fragment {
+  void Surface(inout MaterialInputs material) {
+    material.base_color = vec4(1.0);
+  }
+}

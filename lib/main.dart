@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'day/day_controller.dart';
 import 'day/day_screen.dart';
 import 'day/day_state.dart';
-import 'scene/scene_view.dart';
+import 'scene/mountain_view.dart';
 import 'theme.dart';
 
 /// En dur jusqu'à l'étape 4 (création et modification des objectifs).
@@ -54,7 +54,7 @@ class _KairnoAppState extends State<KairnoApp> {
       theme: kairnoTheme(),
       home: DayScreen(
         day: _day,
-        scene: SceneView(day: _day),
+        scene: MountainView(day: _day),
       ),
     );
   }
