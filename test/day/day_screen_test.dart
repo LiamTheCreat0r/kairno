@@ -20,7 +20,7 @@ void main() {
     ], DayState(done: [false, false, false], day: 1, base: 1860, seed: 1));
     await tester.pumpWidget(
       MaterialApp(
-        theme: kairnoTheme(),
+        theme: mountainTheme,
         home: DayScreen(
           day: day,
           scene: const SizedBox(key: sceneKey),
@@ -33,13 +33,16 @@ void main() {
   testWidgets('cocher tout, arriver, puis enchaîner', (tester) async {
     final day = await pump(tester);
     final size = tester.getSize(find.byKey(sceneKey));
-    expect(find.text('Encore 90 m avant le bivouac'), findsOneWidget);
+    expect(
+      find.text('Encore 90 m avant la nuit').hitTestable(),
+      findsOneWidget,
+    );
 
     for (final habit in day.habits) {
       await tester.tap(find.text(habit));
     }
     await tester.pumpAndSettle();
-    expect(find.text('Objectifs remplis. Cap sur le bivouac.'), findsOneWidget);
+    expect(find.text('Cap sur le bivouac'), findsOneWidget);
     expect(find.text('Commencer le jour suivant'), findsNothing);
     expect(tester.getSize(find.byKey(sceneKey)), size);
 

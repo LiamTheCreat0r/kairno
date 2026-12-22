@@ -60,4 +60,15 @@ void main() {
     day.campReached();
     expect(day.atCamp, isFalse);
   });
+
+  test('sans scène, la journée se termine quand même', () {
+    final day = controller()..sceneLost();
+    expect(day.atCamp, isFalse);
+    day.toggle(0);
+    day.toggle(1);
+    expect(day.atCamp, isTrue);
+    day.startNextDay();
+    expect(day.state.day, 2);
+    expect(day.atCamp, isFalse);
+  });
 }

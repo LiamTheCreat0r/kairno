@@ -58,7 +58,9 @@ class _MountainViewState extends State<MountainView> {
       _schedule();
     } on Object catch (error, stack) {
       debugPrint('Montagne : $error\n$stack');
-      if (mounted) setState(() => _error = error);
+      if (!mounted) return;
+      setState(() => _error = error);
+      widget.day.sceneLost();
     }
   }
 
@@ -118,7 +120,7 @@ class _MountainViewState extends State<MountainView> {
           padding: EdgeInsets.all(32),
           child: Text(
             'La montagne ne peut pas s’afficher ici. '
-            'Tes objectifs restent disponibles.',
+            'Tes habitudes restent disponibles.',
             textAlign: TextAlign.center,
           ),
         ),

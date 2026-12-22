@@ -1,0 +1,108 @@
+# Kairno : de la scène 3D à une vraie appli
+
+À lire avec `CLAUDE.md`. Ce plan remplace ses sections « Étapes » et « À décider ». Les maquettes sont dans `maquettes/`, en 390 × 844 (images en 2x). La scène 3D existante reste la même : on construit autour.
+
+## L'idée
+
+Trois onglets, et rien de plus :
+
+| Onglet | Rôle | Maquettes |
+|---|---|---|
+| **Montagne** | Faire sa journée | `AppAujourdhui`, `AppEnMarche`, `AppBivouac`, `AppTempete`, `AppRefuge` |
+| **Carnet** | Voir le chemin parcouru | `AppCarnet` |
+| **Sac** | Choisir ses habitudes | `AppSac`, `AppHabitude` |
+
+Hors onglets : `AppBienvenue`, `AppPremierSac` (premier lancement), `AppWidgets` (rappel et widgets).
+
+## Règles
+
+1. Une habitude tenue = +30 m. Tout tenu = bivouac, l'altitude du jour est acquise.
+2. Journée incomplète = tempête : on perd les mètres du jour, jamais plus bas que le dernier bivouac. Annoncé au lancement suivant, jamais par notification.
+3. Un jour de repos (refuge) par semaine, posable le jour même, remis à zéro le lundi. L'altitude ne bouge pas.
+4. Cinq habitudes au maximum ; trois la première semaine.
+5. Une habitude non prévue ce jour-là ne compte pas. Un jour sans aucune habitude prévue est neutre.
+6. La journée se termine à 4 h du matin, pas à minuit.
+7. Trois façons de valider : cocher, minuter, compter. Une erreur se corrige jusqu'à la fin de la journée.
+8. Départ à 180 m, au village.
+
+L'historique garde le résultat de chaque jour. L'altitude se recalcule à partir de lui, elle n'est jamais une valeur isolée qu'on modifie.
+
+## Données
+
+```
+Habit      id, nom, type (check | timer | count), cible, unité, jours[1..7],
+           rappel?, ordre, crééLe, archivéLe?
+HabitLog   habitId, date, valeur, terminéÀ?
+Day        date, statut (enCours | bivouac | tempete | refuge | neutre),
+           metres, mot?, raison?, seed
+TimerRun   habitId, débutÀ, pauseCumulée, pausedAt?
+Settings   premierLancement, rappelsActifs, grain, son
+```
+
+- `date` est la journée logique (coupure à 4 h), en heure locale.
+- Le minuteur se calcule avec `débutÀ`, jamais avec un compteur en mémoire : il doit survivre à la fermeture de l'appli.
+- Archiver une habitude au lieu de la supprimer, pour garder le carnet juste.
+
+## Technique proposée
+
+À confirmer selon ce qui est déjà dans le projet, sans tout réécrire :
+
+- État : Riverpod. Navigation : go_router avec trois branches.
+- Stockage local : Drift (SQLite). Pas de compte ni de serveur en V1.
+- Rappels : flutter_local_notifications. Widgets : home_widget, avec une partie native.
+- Une seule instance de la scène, gardée en vie entre les onglets et mise en pause quand elle est cachée.
+- Commandes à la scène : `setState`, `pause`, `resume`, plus `setFraming(jour | marche | bivouac | tempete | refuge)` à ajouter. Le minuteur et le refuge ont un cadrage différent de l'accueil.
+
+## Style des composants
+
+- Écrans de montagne sur fond `#0d1620`, écrans de gestion (Carnet, Sac) sur fond `#f1f3ee`.
+- Coins en escalier (pas de 3 px, 4 px pour les panneaux) au lieu d'arrondis : un `CustomClipper` partagé. C'est la signature visuelle, elle rappelle le tramage.
+- Orange `#ff7a35` : action principale et habitudes tenues seulement. Texte toujours foncé dessus.
+- DotGothic16 pour altitudes, minuteur et titres d'onglets. IBM Plex Sans pour le reste, 13 px minimum.
+- Zones tactiles de 44 px minimum. Zones sûres haut et bas respectées.
+- Images : `FilterQuality.none` pour garder les pixels nets.
+
+## Ce qui fait « vraie appli »
+
+- Vibration légère quand on tient une habitude, plus marquée au bivouac.
+- Panneau d'accueil qui se tire vers le bas pour ne voir que la montagne.
+- Appui long sur une habitude : modifier, annuler, reporter.
+- Transitions de feuille natives, retour par balayage sur iPhone, bouton retour sur Android.
+- États vides, erreurs, textes agrandis et lecteur d'écran prévus dès le départ.
+
+## Étapes
+
+Chaque étape doit être jouable sur téléphone avant de passer à la suivante.
+
+**1. Socle.** Composants communs (coins en escalier, boutons, panneau, onglets), thème, navigation, base locale.
+Fini quand : on passe d'un onglet à l'autre sans que la scène redémarre.
+
+**2. Une journée complète.** Accueil relié aux données, cocher et compter, altitude, bivouac avec mot du jour, passage au lendemain à 4 h.
+Fini quand : on peut fermer et rouvrir l'appli à tout moment sans rien perdre. Les règles 1, 2, 5 et 6 ont des tests unitaires.
+
+**3. Le sac.** Liste, création, modification, archivage, jours, limite de cinq.
+Fini quand : plus aucune habitude n'est en dur dans le code ni dans la scène (`HABITS`).
+
+**4. Minuteur et rappels.** Écran de marche, pause, fin en arrière-plan, rappel par habitude.
+Fini quand : un minuteur de 20 minutes sonne à l'heure, écran éteint.
+
+**5. Tempête et refuge.** Lendemain raté, raison, proposition d'alléger le sac, jour de repos.
+Fini quand : une semaine simulée avec bivouacs, tempête et refuge donne la bonne altitude.
+
+**6. Carnet.** Relief du parcours dessiné à partir des vraies journées, compteurs, liste, détail d'un jour.
+
+**7. Premier lancement.** Bienvenue, premier sac, demande d'autorisation des rappels au moment où elle sert.
+
+**8. Widgets et finitions.** Widgets, icône, écran de démarrage, batterie, accessibilité.
+
+Version testable par des amis : fin de l'étape 5. Version à publier : fin de l'étape 8.
+
+## Plus tard
+
+Sommets à atteindre avec une carte à partager, cordée entre amis, saisons et massifs, équipement à débloquer, sauvegarde en ligne, Apple Santé et Santé Connect.
+
+## Reste à décider
+
+- Android, iPhone ou les deux en premier.
+- La règle « tout ou rien » : la tester une semaine. Si elle décourage, garder les mètres gagnés et ne perdre que le bivouac.
+- Nom définitif, après vérification.

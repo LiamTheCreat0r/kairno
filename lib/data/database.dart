@@ -1,0 +1,40 @@
+import 'package:drift/drift.dart';
+import 'package:drift_flutter/drift_flutter.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'tables.dart';
+
+export 'tables.dart' show DayStatus, HabitType;
+
+part 'database.g.dart';
+
+/// Tout reste sur le téléphone : ni compte, ni serveur.
+///
+/// Après un changement dans `tables.dart` : `dart run build_runner build`, et,
+/// dès que l'appli est entre les mains de quelqu'un, augmenter [schemaVersion]
+/// avec une migration.
+@DriftDatabase(tables: [Habits, HabitLogs, Days, TimerRuns, SettingsTable])
+class KairnoDatabase extends _$KairnoDatabase {
+  KairnoDatabase([QueryExecutor? executor])
+    : super(executor ?? driftDatabase(name: 'kairno'));
+
+  @override
+  int get schemaVersion => 1;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (m) async {
+      await m.createAll();
+      await into(settingsTable)
+          .insert(const SettingsTableCompanion(id: Value(1)));
+    },
+    beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
+  );
+}
+
+/// S'ouvre à la première requête.
+final databaseProvider = Provider<KairnoDatabase>((ref) {
+  final database = KairnoDatabase();
+  ref.onDispose(database.close);
+  return database;
+});
