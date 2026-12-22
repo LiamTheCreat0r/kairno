@@ -1098,7 +1098,7 @@ class Day extends DataClass implements Insertable<Day> {
   /// Le mot laissé au bivouac.
   final String? note;
 
-  /// Ce qui a coincé, un jour de tempête.
+  /// Ce qui a coincé, un jour de halte. Pas encore demandé.
   final String? reason;
 
   /// Graine du terrain.

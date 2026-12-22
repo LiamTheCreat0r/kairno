@@ -3,6 +3,9 @@ import '../data/database.dart';
 /// Mètres gagnés par habitude tenue.
 const metersPerHabit = 30;
 
+/// Au-delà, on n'en tient plus aucune.
+const maxHabits = 5;
+
 /// Altitude du village, d'où part tout le monde.
 const villageAltitude = 180;
 
@@ -31,17 +34,26 @@ bool isPlanned(Habit habit, DateTime date) {
 
 bool isHeld(Habit habit, int value) => value >= habit.target;
 
-/// Le résultat d'une journée terminée : tout ou rien. Un jour sans habitude
-/// prévue est neutre.
+/// Le résultat d'une journée terminée. On garde toujours les mètres gagnés : une
+/// journée incomplète arrête le randonneur, elle ne le fait jamais redescendre.
+/// Un jour sans habitude prévue est neutre.
 ({DayStatus status, int meters}) outcome(
   Iterable<Habit> planned,
   int Function(Habit) valueOf,
 ) {
   if (planned.isEmpty) return (status: DayStatus.neutral, meters: 0);
-  return planned.every((h) => isHeld(h, valueOf(h)))
-      ? (status: DayStatus.bivouac, meters: planned.length * metersPerHabit)
-      : (status: DayStatus.storm, meters: 0);
+  final held = planned.where((h) => isHeld(h, valueOf(h))).length;
+  return (
+    status: held == planned.length ? DayStatus.bivouac : DayStatus.halt,
+    meters: held * metersPerHabit,
+  );
 }
+
+/// Un jour de repos par semaine, remis à zéro le lundi.
+bool sameWeek(DateTime a, DateTime b) => _monday(a) == _monday(b);
+
+DateTime _monday(DateTime date) =>
+    DateTime.utc(date.year, date.month, date.day - (date.weekday - 1));
 
 /// L'altitude se recalcule toujours à partir de l'historique.
 int altitudeAfter(Iterable<Day> history) =>

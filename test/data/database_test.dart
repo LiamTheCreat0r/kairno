@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kairno/data/database.dart';
+import 'package:sqlite3/sqlite3.dart' show sqlite3;
 
 void main() {
   late KairnoDatabase db;
@@ -83,5 +84,24 @@ void main() {
       db.days,
     )..orderBy([(d) => OrderingTerm.asc(d.date)])).get();
     expect(days.last.date, today);
+  });
+
+  test('version 2 : les tempêtes deviennent des haltes', () async {
+    final raw = sqlite3.openInMemory();
+    final v2 = KairnoDatabase(
+      NativeDatabase.opened(raw, closeUnderlyingOnClose: false),
+    );
+    await v2.select(v2.days).get();
+    await v2.close();
+    raw
+      ..execute(
+        "INSERT INTO days (date, status, seed) VALUES ('2026-12-21', 'storm', 1)",
+      )
+      ..execute('PRAGMA user_version = 1');
+
+    final upgraded = KairnoDatabase(NativeDatabase.opened(raw));
+    final day = await upgraded.select(upgraded.days).getSingle();
+    expect(day.status, DayStatus.halt);
+    await upgraded.close();
   });
 }

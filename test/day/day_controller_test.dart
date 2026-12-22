@@ -53,7 +53,6 @@ void main() {
     expect(day.planned, hasLength(4));
     expect(day.state.altitude, 180);
     expect(day.date, DateTime.utc(2026, 12, 22));
-    expect(day.phase, DayPhase.walking);
   });
 
   test('chaque habitude tenue ajoute 30 m, décocher annule', () async {
@@ -100,43 +99,21 @@ void main() {
       expect(day.completedAt(day.planned[1]), isNull);
     });
 
-    test('au bivouac, avec un mot, puis effacé', () async {
+    test('tout tenu, avec un mot, puis effacé', () async {
       var day = await launch();
       holdAll(day);
-      expect(day.phase, DayPhase.bivouac);
       day.write('Content d’y être allé.');
       day = await launch();
-      expect(day.phase, DayPhase.bivouac);
+      expect(day.state.isComplete, isTrue);
       expect(day.note, 'Content d’y être allé.');
       day.write('');
       day = await launch();
       expect(day.note, '');
-    });
 
-    test('la journée posée, toujours corrigeable', () async {
-      var day = await launch();
-      holdAll(day);
-      day.finish();
+      day.toggle(day.planned.first); // corrigeable jusqu'à 4 h
       day = await launch();
-      expect(day.phase, DayPhase.finished);
-      expect(day.state.altitude, 300);
-
-      day.correct();
-      expect(day.phase, DayPhase.walking);
-      day.toggle(day.planned.first);
-      day = await launch();
-      expect(day.phase, DayPhase.walking);
       expect(day.state.altitude, 270);
     });
-  });
-
-  test('corriger, puis revenir au feu sans rien changer', () async {
-    final day = await launch();
-    holdAll(day);
-    day.correct();
-    expect(day.phase, DayPhase.walking);
-    day.backToCamp();
-    expect(day.phase, DayPhase.bivouac);
   });
 
   group('le lendemain', () {
@@ -149,7 +126,6 @@ void main() {
 
       now = DateTime(2026, 12, 23, 4);
       day = await launch();
-      expect(day.phase, DayPhase.walking);
       expect(day.date, DateTime.utc(2026, 12, 23));
       expect(day.state.altitude, 300);
       expect(day.state.done, everyElement(isFalse));
@@ -159,47 +135,35 @@ void main() {
       expect(today.status, DayStatus.ongoing);
     });
 
-    test('la tempête attend d’avoir été annoncée', () async {
+    test('journée incomplète : on garde ce qu’on a gagné', () async {
       var day = await launch();
-      holdAll(day);
+      day.toggle(day.planned.first);
       now = DateTime(2026, 12, 23, 8);
       day = await launch();
-      day.toggle(day.planned.first);
-
-      now = DateTime(2026, 12, 24, 8);
-      day = await launch();
-      expect(day.phase, DayPhase.storm);
-      expect(day.state.altitude, 300);
-      expect(day.date, DateTime.utc(2026, 12, 24));
-      day = await launch(); // refermée sans avoir répondu
-      expect(day.phase, DayPhase.storm);
-
-      day.setOut();
-      expect(day.phase, DayPhase.walking);
-      expect(day.state.altitude, 300);
+      expect(day.state.altitude, 210);
       expect(day.state.done, everyElement(isFalse));
+
+      now = DateTime(2026, 12, 24, 8); // rien fait la veille
       day = await launch();
-      expect(day.phase, DayPhase.walking);
-      expect((await history()).map((d) => d.status), [
-        DayStatus.bivouac,
-        DayStatus.storm,
-        DayStatus.ongoing,
+      expect(day.state.altitude, 210);
+      expect((await history()).map((d) => (d.status, d.meters)), [
+        (DayStatus.halt, 30),
+        (DayStatus.halt, 0),
+        (DayStatus.ongoing, 0),
       ]);
+      expect(day.history.map((h) => h.altitude), [210, 210]);
     });
 
     test('plusieurs jours sans ouvrir l’appli', () async {
       var day = await launch();
       holdAll(day);
-      day.finish();
       now = DateTime(2026, 12, 25, 8);
       day = await launch();
-      expect(day.phase, DayPhase.storm);
       expect(day.state.altitude, 300);
-      day.setOut();
       expect((await history()).map((d) => d.status), [
         DayStatus.bivouac,
-        DayStatus.storm,
-        DayStatus.storm,
+        DayStatus.halt,
+        DayStatus.halt,
         DayStatus.ongoing,
       ]);
     });
@@ -213,7 +177,6 @@ void main() {
       holdAll(day);
       now = DateTime(2026, 12, 24, 8); // jeudi, le mercredi est libre
       day = await launch();
-      expect(day.phase, DayPhase.walking);
       expect(day.state.altitude, 300);
       expect((await history())[1].status, DayStatus.neutral);
     });
@@ -227,7 +190,6 @@ void main() {
       await day.catchUp();
       expect(day.date, DateTime.utc(2026, 12, 23));
       expect(day.state.altitude, 300);
-      expect(day.phase, DayPhase.walking);
     });
 
     test('voyager vers l’ouest ne fait pas revenir à la veille', () async {
@@ -244,9 +206,9 @@ void main() {
   test('le bivouac attend l’arrivée du randonneur', () async {
     final day = await launch(arrive: false);
     holdAll(day);
-    expect(day.phase, DayPhase.walking);
+    expect(day.atCamp, isFalse);
     day.campReached();
-    expect(day.phase, DayPhase.bivouac);
+    expect(day.atCamp, isTrue);
   });
 
   test('une arrivée annoncée trop tard est ignorée', () async {
@@ -256,5 +218,128 @@ void main() {
     day.campReached();
     day.toggle(day.planned.first);
     expect(day.atCamp, isFalse);
+  });
+
+  group('jour de repos', () {
+    test('un par semaine, sans rien perdre', () async {
+      var day = await launch();
+      day.toggle(day.planned.first);
+      day.rest();
+      expect(day.isResting, isTrue);
+      expect(day.state.altitude, 210);
+      day.toggle(day.planned[1]); // sans effet
+      expect(day.state.altitude, 210);
+
+      day = await launch();
+      expect(day.isResting, isTrue);
+      now = DateTime(2026, 12, 23, 8);
+      day = await launch();
+      expect(day.state.altitude, 210);
+      expect(day.hasRest, isFalse);
+      day.rest();
+      expect(day.isResting, isFalse);
+      expect((await history()).first.status, DayStatus.refuge);
+
+      now = DateTime(2026, 12, 28, 8); // lundi
+      day = await launch();
+      expect(day.hasRest, isTrue);
+    });
+
+    test('on peut changer d’avis', () async {
+      final day = await launch();
+      day.rest();
+      day.walkAnyway();
+      expect(day.isResting, isFalse);
+      expect(day.hasRest, isTrue);
+    });
+  });
+
+  group('les habitudes', () {
+    const stretch = (
+      name: 'Étirements',
+      type: HabitType.check,
+      target: 1,
+      unit: null,
+      weekdays: {1, 2, 3, 4, 5, 6, 7},
+    );
+
+    test('en ajouter une, jusqu’à cinq', () async {
+      var day = await launch();
+      await day.addHabit(stretch);
+      expect(day.planned.last.name, 'Étirements');
+      expect(day.isFull, isTrue);
+      await day.addHabit(stretch);
+      day = await launch();
+      expect(day.habits, hasLength(5));
+    });
+
+    test('changer la cible garde une habitude déjà tenue', () async {
+      var day = await launch();
+      final read = day.planned.last;
+      day.toggle(read);
+      day.editHabit(read, (
+        name: 'Lire',
+        type: HabitType.count,
+        target: 20,
+        unit: 'pages',
+        weekdays: read.weekdays,
+      ));
+      day = await launch();
+      expect(day.planned.last.name, 'Lire');
+      expect(day.valueOf(day.planned.last), 20);
+      expect(day.state.altitude, 210);
+    });
+
+    test('un autre jour : elle reste, sans compter aujourd’hui', () async {
+      final day = await launch();
+      final read = day.planned.last;
+      day.editHabit(read, (
+        name: read.name,
+        type: read.type,
+        target: read.target,
+        unit: read.unit,
+        weekdays: {6, 7},
+      ));
+      expect(day.planned, hasLength(3));
+      expect(day.habits, hasLength(4));
+    });
+
+    test('retirer, annuler, et garder le carnet juste', () async {
+      var day = await launch();
+      holdAll(day);
+      now = DateTime(2026, 12, 23, 8);
+      day = await launch();
+      final first = day.planned.first;
+      day.archive(first);
+      expect(day.habits, hasLength(3));
+      expect(day.state.altitude, 300); // hier n'a pas changé
+      day.restore(first.id);
+      expect(day.habits.first.name, first.name);
+      day.archive(first);
+      day = await launch();
+      expect(day.habits, hasLength(3));
+      expect(day.climbed, 120);
+    });
+  });
+
+  test('les sept derniers jours d’une habitude', () async {
+    var day = await launch();
+    day.toggle(day.planned.first);
+    now = DateTime(2026, 12, 23, 8);
+    day = await launch(); // rien fait
+    now = DateTime(2026, 12, 24, 8);
+    day = await launch();
+    day.rest();
+    now = DateTime(2026, 12, 25, 8);
+    day = await launch();
+    expect(day.lastDays(day.planned.first), [
+      DayMark.unplanned,
+      DayMark.unplanned,
+      DayMark.unplanned,
+      DayMark.held,
+      DayMark.missed,
+      DayMark.rest,
+      DayMark.pending,
+    ]);
   });
 }

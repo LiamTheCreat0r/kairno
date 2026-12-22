@@ -2,15 +2,13 @@ import 'package:drift/drift.dart';
 
 import '../data/database.dart';
 
-/// Ce que la base sait au moment d'ouvrir une journée.
+/// Tout ce que la base sait. Quelques lignes par jour : tout tient en mémoire.
 typedef Journal = ({
   List<Habit> habits,
 
   /// De la plus ancienne à la plus récente.
   List<Day> days,
-
-  /// Les relevés de la dernière journée ouverte, par habitude.
-  Map<int, HabitLog> logs,
+  List<HabitLog> logs,
 });
 
 /// Lit et écrit les journées. Ne connaît pas les règles.
@@ -29,20 +27,12 @@ class DayRepository {
     final days = await (_db.select(
       _db.days,
     )..orderBy([(d) => OrderingTerm.asc(d.date)])).get();
-    final logs = days.isEmpty
-        ? const <HabitLog>[]
-        : await (_db.select(
-            _db.habitLogs,
-          )..where((l) => l.date.equalsValue(days.last.date))).get();
-    return (
-      habits: habits,
-      days: days,
-      logs: {for (final log in logs) log.habitId: log},
-    );
+    final logs = await _db.select(_db.habitLogs).get();
+    return (habits: habits, days: days, logs: logs);
   });
 
-  /// Remplit un sac vide. Provisoire : l'étape 3 permet de créer ses
-  /// habitudes, l'étape 7 de choisir les premières.
+  /// Remplit une liste vide. Provisoire : l'étape 7 permettra de choisir ses
+  /// premières habitudes.
   Future<void> addFirstHabits(DateTime date) => _db.batch(
     (batch) => batch.insertAll(_db.habits, [
       for (final (i, (name, type, target, unit)) in const [
@@ -62,11 +52,18 @@ class DayRepository {
     ]),
   );
 
+  Future<Habit> addHabit(HabitsCompanion habit) =>
+      _db.into(_db.habits).insertReturning(habit);
+
+  // `toCompanion(false)` : une valeur effacée doit l'être aussi dans la base.
+
+  Future<void> saveHabit(Habit habit) =>
+      _db.into(_db.habits).insertOnConflictUpdate(habit.toCompanion(false));
+
   /// D'un bloc : une journée ne peut pas être fermée sans que la suivante
   /// s'ouvre.
   Future<void> saveDays(Iterable<Day> days) => _db.batch(
     (batch) => batch.insertAllOnConflictUpdate(_db.days, [
-      // `false` : une valeur effacée doit l'être aussi dans la base.
       for (final day in days) day.toCompanion(false),
     ]),
   );

@@ -40,24 +40,31 @@ void main() {
     });
   });
 
-  group('règle 2 : journée incomplète = tempête', () {
-    test('on perd les mètres du jour', () {
+  group('règle 2 : journée incomplète = halte', () {
+    test('on garde les mètres gagnés', () {
       final habits = [habit(), habit(id: 2)];
       expect(outcome(habits, (h) => h.id == 1 ? 1 : 0), (
-        status: DayStatus.storm,
-        meters: 0,
+        status: DayStatus.halt,
+        meters: 30,
       ));
     });
 
-    test('jamais plus bas que le dernier bivouac', () {
-      final history = [day(DayStatus.bivouac, 120), day(DayStatus.bivouac, 90)];
-      expect(altitudeAfter(history), 390);
-      expect(altitudeAfter([...history, day(DayStatus.storm, 0)]), 390);
+    test('rien de tenu : on reste où on est', () {
+      expect(outcome([habit()], (_) => 0), (status: DayStatus.halt, meters: 0));
+      final history = [day(DayStatus.bivouac, 120), day(DayStatus.halt, 0)];
+      expect(altitudeAfter(history), 300);
     });
 
     test('sans histoire, on est au village', () {
       expect(altitudeAfter([]), 180);
     });
+  });
+
+  test('règle 3 : la semaine commence le lundi', () {
+    final sunday = DateTime.utc(2026, 12, 27);
+    expect(sameWeek(tuesday, sunday), isTrue);
+    expect(sameWeek(sunday, DateTime.utc(2026, 12, 28)), isFalse);
+    expect(sameWeek(DateTime.utc(2026, 12, 31), DateTime.utc(2027)), isTrue);
   });
 
   group('règle 5 : seules les habitudes prévues comptent', () {

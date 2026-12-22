@@ -1,18 +1,19 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
 import '../ui/bottom_panel.dart';
+import '../ui/day_segments.dart';
 import '../ui/stair_border.dart';
 import 'altitude_text.dart';
 import 'day_controller.dart';
-import 'day_panel.dart';
 import 'french.dart';
+import 'rules.dart';
 
-/// L'onglet Montagne : faire sa journée.
-class DayScreen extends StatelessWidget {
-  const DayScreen({super.key, required this.day, required this.scene});
+/// L'onglet Montagne : voir sa progression. Rien à y faire, tout se coche dans
+/// la liste.
+class MountainScreen extends StatelessWidget {
+  const MountainScreen({super.key, required this.day, required this.scene});
 
   final DayController day;
   final Widget scene;
@@ -29,7 +30,6 @@ class DayScreen extends StatelessWidget {
         return AnnotatedRegion<SystemUiOverlayStyle>(
           value: night ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
           child: Scaffold(
-            resizeToAvoidBottomInset: false,
             body: BottomPanel(
               background: Stack(
                 fit: StackFit.expand,
@@ -45,11 +45,9 @@ class DayScreen extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (!kReleaseMode)
-                    Positioned(left: 8, bottom: 16, child: _SkipDay(day: day)),
                 ],
               ),
-              child: DayPanel(day: day),
+              child: _Progress(day: day),
             ),
           ),
         );
@@ -65,8 +63,6 @@ class _Hud extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final camping =
-        day.phase == DayPhase.bivouac || day.phase == DayPhase.finished;
     return IgnorePointer(
       child: DecoratedBox(
         decoration: const ShapeDecoration(
@@ -83,7 +79,7 @@ class _Hud extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  camping ? 'Bivouac atteint' : formatDate(day.date),
+                  formatDate(day.date),
                   style: const TextStyle(
                     fontSize: 14,
                     color: KairnoColors.soft,
@@ -100,20 +96,69 @@ class _Hud extends StatelessWidget {
   }
 }
 
-/// Passe au lendemain sans attendre 4 h, pour essayer l'appli. Absent en
-/// release.
-class _SkipDay extends StatelessWidget {
-  const _SkipDay({required this.day});
+/// Toujours une ligne et des segments : la scène n'est jamais redimensionnée en
+/// pleine marche.
+class _Progress extends StatelessWidget {
+  const _Progress({required this.day});
 
   final DayController day;
 
+  String get _title {
+    final state = day.state;
+    if (state.isResting) return 'Jour de repos';
+    if (state.done.isEmpty) return 'Rien de prévu aujourd’hui';
+    if (state.isComplete) {
+      return day.atCamp ? 'Bivouac atteint' : 'Cap sur le bivouac';
+    }
+    return 'Encore ${state.remaining * metersPerHabit} m avant le bivouac';
+  }
+
   @override
-  Widget build(BuildContext context) => TextButton(
-    onPressed: day.phase == DayPhase.storm ? null : day.skipToTomorrow,
-    style: TextButton.styleFrom(
-      backgroundColor: KairnoColors.ink,
-      textStyle: const TextStyle(fontFamily: 'IBM Plex Sans', fontSize: 13),
-    ),
-    child: const Text('Test : jour suivant'),
-  );
+  Widget build(BuildContext context) {
+    final state = day.state;
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.6,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    _title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Text(
+                state.done.isEmpty
+                    ? ''
+                    : '${state.doneCount}/${state.done.length}',
+                semanticsLabel: '${state.doneCount} sur ${state.done.length}',
+                style: const TextStyle(
+                  fontFamily: altitudeFont,
+                  fontSize: 20,
+                  color: KairnoColors.soft,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            height: 8,
+            child: DaySegments(done: state.doneCount, total: state.done.length),
+          ),
+        ],
+      ),
+    );
+  }
 }

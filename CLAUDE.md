@@ -4,7 +4,7 @@ Appli mobile (Flutter) de suivi d'habitudes, ludique et contemplative. Un randon
 
 **`PLAN.md` fait foi** pour les règles, les données et les étapes ; les écrans visés sont dans `maquettes/`.
 
-État : étapes 1 (socle) et 2 (une journée complète, sauvegardée) du plan faites. La scène 3D est native (`flutter_scene`). Le prototype web `kairno_3d.html` reste comme référence, ne pas le modifier. Le nom « Kairno » est provisoire (applis proches : Kairn, KAIRO, Kairo ; vérification INPI à faire).
+État : étapes 1 à 3 du plan faites, réorganisées autour d'un accueil en liste (`maquettes/AccueilListe.png`), avec le jour de repos et un premier carnet. Pas encore : minuteur et rappels (4), relief dessiné à partir des vraies journées (6), premier lancement (7). La scène 3D est native (`flutter_scene`). Le prototype web `kairno_3d.html` reste comme référence, ne pas le modifier. Le nom « Kairno » est provisoire (applis proches : Kairn, KAIRO, Kairo ; vérification INPI à faire).
 
 ## Règles du jeu
 
@@ -13,7 +13,8 @@ Voir `PLAN.md`. Côté scène :
 - Le randonneur marche en permanence sur un terrain infini. Seul le bivouac l'arrête.
 - Chaque habitude tenue : un cairn apparaît au bord du sentier, et il monte à l'écran, du bas à gauche vers le haut à droite. Décocher annule.
 - Tout est tenu : il rejoint le bivouac, la nuit tombe, il s'assoit près du feu. Le jour suivant s'enchaîne sans coupure.
-- Tempête : il redescend au dernier bivouac.
+- Jour de repos : assis devant la tente, en plein jour.
+- La scène sait aussi montrer une tempête (`DayMode.storm`), mais les règles ne s'en servent plus : on ne redescend jamais.
 - Ton : jamais culpabilisant.
 
 ## Direction visuelle validée
@@ -47,19 +48,21 @@ Rendue par `flutter_scene` (Flutter GPU). Portage en Dart du prototype Three.js 
 
 ## Architecture
 
-- `lib/router.dart`, `lib/shell.dart` : trois onglets (go_router), tous gardés en vie. La scène n'existe qu'une fois ; `TickerMode` la met en pause quand un autre onglet la cache
+- La liste passe avant la montagne : Liam trouvait l'appli trop « jeu vidéo ». Ne pas remettre de 3D dans l'accueil
+- `lib/router.dart`, `lib/shell.dart` : trois onglets (go_router), gardés en vie. La scène ne se charge qu'à la première visite de Montagne ; `TickerMode` la met en pause quand un autre onglet la cache
+- `lib/today/` : l'accueil. La case tient l'habitude (ou compte un de plus), le reste de la ligne ouvre sa feuille
+- `lib/habit/` : créer et modifier une habitude
 - `lib/theme.dart` : `mountainTheme` (sombre) et `paperTheme` (clair). `FilledButton` = action principale, `FilledButton.tonal` = secondaire
 - `lib/ui/` : composants communs. `StairBorder` (coins en escalier) s'emploie partout où Flutter attend une forme, d'où un `ShapeBorder` plutôt que le `CustomClipper` du plan
 - `lib/data/` : base Drift. Après un changement dans `tables.dart` : `dart run build_runner build`
 - `lib/day/` : la journée
   - `rules.dart` : règles du plan, fonctions pures. Une journée est une date UTC sans heure (`logicalDate`, coupure à 4 h)
-  - `day_controller.dart` : source de vérité. Chaque geste est affiché puis enregistré ; à l'ouverture, tout se déduit de la base. Une tempête n'est écrite dans l'historique qu'une fois annoncée (`setOut`)
-  - `day_repository.dart` : lectures et écritures. `addFirstHabits` remplit le sac, provisoire jusqu'aux étapes 3 et 7
-  - `day_panel.dart` : un visage par `DayPhase`, tous à la même hauteur
-  - `DayState` : ce que la scène reçoit
-- `lib/carnet/`, `lib/sac/` : écrans provisoires (étapes 6 et 3)
+  - `day_controller.dart` : source de vérité. Chaque geste est affiché puis enregistré ; à l'ouverture, tout se déduit de la base
+  - `day_repository.dart` : lectures et écritures. `addFirstHabits` remplit la liste, provisoire jusqu'à l'étape 7
+  - `mountain_screen.dart` : l'onglet Montagne ; `DayState` : ce que la scène reçoit
+- `lib/carnet/` : le relief est encore une image
 - `lib/scene/` : montre l'état, ne décide jamais des règles. Si elle ne charge pas, `DayController.sceneLost` laisse la journée se terminer sans elle
-- Le panneau garde une hauteur constante, pour ne pas redimensionner la scène en pleine marche.
+- Le panneau de Montagne garde une hauteur constante, pour ne pas redimensionner la scène en pleine marche.
 
 Tester sur un téléphone : `flutter run --profile`. « Test : jour suivant » passe au lendemain sans attendre 4 h. Le coin de la scène affiche les images/s de l'appli (60 quand l'altitude défile), puis les temps de calcul et de dessin. Les deux sont absents en release.
 

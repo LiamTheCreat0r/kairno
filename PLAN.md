@@ -4,20 +4,22 @@
 
 ## L'idée
 
-Trois onglets, et rien de plus :
+> Changé le 22 décembre, après l'essai de l'étape 2 : l'appli ressemblait trop à un jeu. La liste passe devant, la montagne au second plan, et on ne redescend plus. `AccueilListe` remplace les autres maquettes là où elles se contredisent.
+
+Trois onglets, et rien de plus. L'appli s'ouvre sur le premier :
 
 | Onglet | Rôle | Maquettes |
 |---|---|---|
-| **Montagne** | Faire sa journée | `AppAujourdhui`, `AppEnMarche`, `AppBivouac`, `AppTempete`, `AppRefuge` |
-| **Carnet** | Voir le chemin parcouru | `AppCarnet` |
-| **Sac** | Choisir ses habitudes | `AppSac`, `AppHabitude` |
+| **Aujourd'hui** | Faire sa journée, gérer ses habitudes, sans 3D | `AccueilListe`, `AppHabitude` |
+| **Montagne** | Voir sa progression | `AccueilListe`, `AppEnMarche`, `AppRefuge` |
+| **Carnet** | Voir le chemin parcouru | `AccueilListe`, `AppCarnet` |
 
 Hors onglets : `AppBienvenue`, `AppPremierSac` (premier lancement), `AppWidgets` (rappel et widgets).
 
 ## Règles
 
 1. Une habitude tenue = +30 m. Tout tenu = bivouac, l'altitude du jour est acquise.
-2. Journée incomplète = tempête : on perd les mètres du jour, jamais plus bas que le dernier bivouac. Annoncé au lancement suivant, jamais par notification.
+2. Journée incomplète = halte : on garde les mètres gagnés et on s'arrête là. Rien de tenu : on reste où on est. On ne redescend jamais.
 3. Un jour de repos (refuge) par semaine, posable le jour même, remis à zéro le lundi. L'altitude ne bouge pas.
 4. Cinq habitudes au maximum ; trois la première semaine.
 5. Une habitude non prévue ce jour-là ne compte pas. Un jour sans aucune habitude prévue est neutre.
@@ -33,7 +35,7 @@ L'historique garde le résultat de chaque jour. L'altitude se recalcule à parti
 Habit      id, nom, type (check | timer | count), cible, unité, jours[1..7],
            rappel?, ordre, crééLe, archivéLe?
 HabitLog   habitId, date, valeur, terminéÀ?
-Day        date, statut (enCours | bivouac | tempete | refuge | neutre),
+Day        date, statut (enCours | bivouac | halte | refuge | neutre),
            metres, mot?, raison?, seed
 TimerRun   habitId, débutÀ, pauseCumulée, pausedAt?
 Settings   premierLancement, rappelsActifs, grain, son
@@ -104,5 +106,4 @@ Sommets à atteindre avec une carte à partager, cordée entre amis, saisons et 
 ## Reste à décider
 
 - Android, iPhone ou les deux en premier.
-- La règle « tout ou rien » : la tester une semaine. Si elle décourage, garder les mètres gagnés et ne perdre que le bivouac.
 - Nom définitif, après vérification.

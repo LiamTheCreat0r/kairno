@@ -3,8 +3,22 @@ import 'package:drift/drift.dart';
 /// Trois façons de valider une habitude.
 enum HabitType { check, timer, count }
 
-/// Résultat d'une journée. `neutral` : aucune habitude prévue ce jour-là.
-enum DayStatus { ongoing, bivouac, storm, refuge, neutral }
+/// Résultat d'une journée.
+enum DayStatus {
+  ongoing,
+
+  /// Tout est tenu.
+  bivouac,
+
+  /// Une partie, ou rien : il s'arrête là où il est.
+  halt,
+
+  /// Jour de repos.
+  refuge,
+
+  /// Aucune habitude prévue ce jour-là.
+  neutral,
+}
 
 /// Une journée logique (elle se termine à 4 h), sans heure ni fuseau :
 /// `DateTime.utc(2026, 12, 22)` <-> « 2026-12-22 ». Reste juste en voyage et
@@ -88,7 +102,7 @@ class Days extends Table {
   /// Le mot laissé au bivouac.
   TextColumn get note => text().nullable()();
 
-  /// Ce qui a coincé, un jour de tempête.
+  /// Ce qui a coincé, un jour de halte. Pas encore demandé.
   TextColumn get reason => text().nullable()();
 
   /// Graine du terrain.

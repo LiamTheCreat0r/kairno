@@ -1,7 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kairno/day/day_screen.dart';
+import 'package:kairno/carnet/carnet_screen.dart';
 import 'package:kairno/scene/mountain_view.dart';
+import 'package:kairno/today/today_screen.dart';
 
 import 'support.dart';
 
@@ -10,64 +11,83 @@ void main() {
 
   Future<void> open(WidgetTester tester, String tab) async {
     await tester.tap(find.text(tab).last);
-    await tester.pump();
+    await tester.pumpAndSettle();
   }
 
   bool running(WidgetTester tester) =>
       TickerMode.valuesOf(tester.element(scene)).enabled;
 
+  testWidgets('la liste s’ouvre d’abord, sans charger la 3D', (tester) async {
+    await pumpKairno(tester);
+    expect(find.byType(TodayScreen), findsOneWidget);
+    expect(scene, findsNothing);
+  });
+
   testWidgets('la scène survit aux onglets, en pause quand elle est cachée', (
     tester,
   ) async {
     await pumpKairno(tester);
+    await tester.tap(find.bySemanticsLabel(RegExp('Voir la montagne')));
+    await tester.pumpAndSettle();
     final state = tester.state(scene);
     final size = tester.getSize(scene);
     expect(running(tester), isTrue);
 
-    for (final (tab, content) in [
-      ('Carnet', 'Ton chemin se dessinera ici'),
-      ('Sac', 'Tes habitudes'),
+    for (final (tab, screen) in [
+      ('Carnet', CarnetScreen),
+      ('Aujourd’hui', TodayScreen),
     ]) {
       await open(tester, tab);
-      expect(find.text(content), findsOneWidget);
-      expect(find.byType(DayScreen), findsNothing);
+      expect(find.byType(screen), findsOneWidget);
       expect(running(tester), isFalse);
       expect(tester.state(scene), same(state));
     }
 
+    // Cocher dans la liste se voit sur la montagne.
+    await tester.tap(find.bySemanticsLabel('Se lever à 7 h'));
     await open(tester, 'Montagne');
+    expect(find.text('Encore 90 m avant le bivouac'), findsOneWidget);
     expect(tester.state(scene), same(state));
     expect(tester.getSize(scene), size);
     expect(running(tester), isTrue);
   });
 
-  testWidgets('une habitude cochée le reste après un tour des onglets', (
-    tester,
-  ) async {
-    await pumpKairno(tester);
-    await tester.tap(find.text('Lire 10 pages'));
-    await tester.pump();
-    expect(find.text('1/4').hitTestable(), findsOneWidget);
-    await open(tester, 'Sac');
-    await open(tester, 'Montagne');
-    expect(find.text('1/4').hitTestable(), findsOneWidget);
-  });
-
-  testWidgets('le bouton retour ramène à la montagne', (tester) async {
+  testWidgets('le bouton retour ramène à la liste', (tester) async {
     await pumpKairno(tester);
     await open(tester, 'Carnet');
     await tester.binding.handlePopRoute();
-    await tester.pump();
-    expect(find.byType(DayScreen), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.byType(TodayScreen), findsOneWidget);
   });
 
   testWidgets('petit écran et texte doublé : rien ne déborde', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await pumpKairno(tester, size: const Size(320, 568));
-    for (final tab in ['Carnet', 'Sac', 'Montagne']) {
+    for (final tab in ['Carnet', 'Montagne', 'Aujourd’hui']) {
       await open(tester, tab);
       expect(tester.takeException(), isNull);
     }
+    final add = find.text('Ajouter une habitude');
+    await tester.scrollUntilVisible(
+      add,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(add);
+    await tester.pumpAndSettle();
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    final count = find.text('Compter');
+    await tester.scrollUntilVisible(
+      count,
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(count);
+    await tester.pumpAndSettle();
+    await tester.tap(count);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 }

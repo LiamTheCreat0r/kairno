@@ -1,0 +1,302 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../data/database.dart';
+import '../day/day_controller.dart';
+import '../theme.dart';
+import '../ui/kairno_icon.dart';
+import '../ui/stair_border.dart';
+import '../ui/stair_field.dart';
+
+/// Créer ou modifier une habitude. Un nom suffit : le reste a déjà une réponse.
+class HabitForm extends StatefulWidget {
+  const HabitForm({super.key, required this.day, this.habit});
+
+  final DayController day;
+
+  /// Null pour une nouvelle habitude.
+  final Habit? habit;
+
+  @override
+  State<HabitForm> createState() => _HabitFormState();
+}
+
+class _HabitFormState extends State<HabitForm> {
+  late final _habit = widget.habit;
+  late final _name = TextEditingController(text: _habit?.name);
+  late final _target = TextEditingController(
+    text: _counted ? '${_habit!.target}' : '10',
+  );
+  late final _unit = TextEditingController(text: _habit?.unit);
+  late var _counts = _counted;
+  late final _weekdays = {...?_habit?.weekdays};
+
+  bool get _counted => _habit?.type == HabitType.count;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_habit == null) _weekdays.addAll([1, 2, 3, 4, 5, 6, 7]);
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _target.dispose();
+    _unit.dispose();
+    super.dispose();
+  }
+
+  /// Null tant qu'il manque quelque chose.
+  HabitDraft? get _draft {
+    final name = _name.text.trim();
+    final target = int.tryParse(_target.text.trim()) ?? 0;
+    if (name.isEmpty || _weekdays.isEmpty || (_counts && target < 1)) {
+      return null;
+    }
+    if (_counts) {
+      final unit = _unit.text.trim();
+      return (
+        name: name,
+        type: HabitType.count,
+        target: target,
+        unit: unit.isEmpty ? null : unit,
+        weekdays: {..._weekdays},
+      );
+    }
+    // Les habitudes à minuter se cochent jusqu'à l'étape 4 : on ne perd pas
+    // leur durée en les modifiant.
+    final keeps = _habit?.type == HabitType.timer;
+    return (
+      name: name,
+      type: keeps ? HabitType.timer : HabitType.check,
+      target: keeps ? _habit!.target : 1,
+      unit: null,
+      weekdays: {..._weekdays},
+    );
+  }
+
+  void _save(HabitDraft draft) {
+    final habit = _habit;
+    habit == null
+        ? widget.day.addHabit(draft)
+        : widget.day.editHabit(habit, draft);
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Theme(
+      data: paperTheme,
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.dark,
+        child: Scaffold(
+          body: SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                    children: [
+                      _title(context),
+                      const _Label('Que veux-tu faire ?'),
+                      StairField(
+                        label: 'Nom de l’habitude',
+                        hint: 'Étirements du soir',
+                        controller: _name,
+                        onChanged: (_) => setState(() {}),
+                        autofocus: _habit == null,
+                        maxLength: 60,
+                        action: TextInputAction.done,
+                      ),
+                      const _Label('Quels jours ?'),
+                      _days(),
+                      const _Label('Comment la valider ?'),
+                      Row(
+                        spacing: 8,
+                        children: [
+                          Expanded(
+                            child: _Choice(
+                              title: 'Cocher',
+                              detail: 'fait ou pas',
+                              selected: !_counts,
+                              onTap: () => setState(() => _counts = false),
+                            ),
+                          ),
+                          Expanded(
+                            child: _Choice(
+                              title: 'Compter',
+                              detail: 'pages, verres…',
+                              selected: _counts,
+                              onTap: () => setState(() => _counts = true),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (_counts) ...[
+                        const _Label('Combien par jour ?'),
+                        Row(
+                          spacing: 8,
+                          children: [
+                            Expanded(
+                              flex: 2,
+                              child: StairField(
+                                label: 'Combien par jour',
+                                controller: _target,
+                                onChanged: (_) => setState(() {}),
+                                number: true,
+                                maxLength: 4,
+                              ),
+                            ),
+                            Expanded(
+                              flex: 3,
+                              child: StairField(
+                                label: 'Unité',
+                                hint: 'pages',
+                                controller: _unit,
+                                maxLength: 20,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                  child: FilledButton(
+                    onPressed: switch (_draft) {
+                      null => null,
+                      final draft => () => _save(draft),
+                    },
+                    child: Text(_habit == null ? 'Ajouter' : 'Enregistrer'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _title(BuildContext context) => Row(
+    children: [
+      IconButton(
+        onPressed: () => Navigator.of(context).pop(),
+        tooltip: 'Retour',
+        padding: EdgeInsets.zero,
+        alignment: Alignment.centerLeft,
+        icon: const KairnoIcon(KairnoIcons.back, color: KairnoColors.ink),
+      ),
+      Expanded(
+        child: Semantics(
+          header: true,
+          child: Text(
+            _habit == null ? 'Nouvelle habitude' : 'Modifier',
+            textScaler: MediaQuery.textScalerOf(context)
+                .clamp(maxScaleFactor: 1.4),
+            style: const TextStyle(fontFamily: altitudeFont, fontSize: 28),
+          ),
+        ),
+      ),
+    ],
+  );
+
+  Widget _days() => Row(
+    spacing: 6,
+    children: [
+      for (final (i, (letter, name)) in const [
+        ('L', 'Lundi'), ('M', 'Mardi'), ('M', 'Mercredi'), ('J', 'Jeudi'), //
+        ('V', 'Vendredi'), ('S', 'Samedi'), ('D', 'Dimanche'),
+      ].indexed)
+        Expanded(
+          child: _Choice(
+            title: letter,
+            label: name,
+            selected: _weekdays.contains(i + 1),
+            onTap: () => setState(() {
+              if (!_weekdays.remove(i + 1)) _weekdays.add(i + 1);
+            }),
+          ),
+        ),
+    ],
+  );
+}
+
+class _Label extends StatelessWidget {
+  const _Label(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 24, bottom: 10),
+    child: Text(
+      text,
+      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+    ),
+  );
+}
+
+class _Choice extends StatelessWidget {
+  const _Choice({
+    required this.title,
+    this.detail,
+    this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String title;
+  final String? detail;
+
+  /// Lu à la place du titre.
+  final String? label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? KairnoColors.snow : KairnoColors.ink;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      excludeSemantics: label != null,
+      onTap: label == null ? null : onTap,
+      child: Material(
+        color: selected ? KairnoColors.ink : KairnoColors.soft,
+        shape: const StairBorder.small(),
+        clipBehavior: Clip.hardEdge,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 4),
+            child: Column(
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: color,
+                  ),
+                ),
+                if (detail case final detail?)
+                  Text(
+                    detail,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 13, height: 1.5, color: color),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

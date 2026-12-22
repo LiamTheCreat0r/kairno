@@ -125,6 +125,7 @@ class Mountain {
 
   double get _share {
     final s = _state!;
+    if (s.isResting) return .6;
     return s.isStorm || s.done.isEmpty ? 0 : s.doneCount / s.done.length;
   }
 
@@ -140,7 +141,7 @@ class Mountain {
       return;
     }
     // Recoché aussitôt : l'arrivée au bivouac sera annoncée de nouveau.
-    if (!next.isComplete && !next.isStorm) _arrived = false;
+    if (next.mode == DayMode.walk && !next.isComplete) _arrived = false;
     if (old.day != next.day) {
       for (final cairn in _cairns) {
         cairn.habit = null;
@@ -185,10 +186,11 @@ class Mountain {
     _storm = state.isStorm ? 1 : 0;
     _progress = _share;
     _terrain.stream(0, all: true);
-    if (state.isComplete) {
+    if (state.isComplete || state.isResting) {
       _pitchCamp(0);
       _x = _seatX;
-      _sitting = _night = 1;
+      _sitting = 1;
+      _night = state.isComplete ? 1 : 0;
       _terrain.stream(_x, all: true);
     }
   }
@@ -467,7 +469,8 @@ class Mountain {
 
   /// Il marche sans arrêt ; seul le bivouac l'arrête.
   void _walk(double dt) {
-    final done = _state!.isComplete, bad = _state!.isStorm;
+    final done = _state!.isComplete || _state!.isResting;
+    final bad = _state!.isStorm;
     if (done && (!_camp.visible || _seatX < _x - .01)) _pitchCamp(_x);
     final home = bad && _camp.visible && _seatX <= _x + .05;
     final rest = done || home;

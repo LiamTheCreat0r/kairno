@@ -19,7 +19,7 @@ class KairnoDatabase extends _$KairnoDatabase {
     : super(executor ?? driftDatabase(name: 'kairno'));
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -27,6 +27,14 @@ class KairnoDatabase extends _$KairnoDatabase {
       await m.createAll();
       await into(settingsTable)
           .insert(const SettingsTableCompanion(id: Value(1)));
+    },
+    onUpgrade: (m, from, _) async {
+      // Version 2 : on ne redescend plus, la tempête devient une halte.
+      if (from < 2) {
+        await customStatement(
+          "UPDATE days SET status = 'halt' WHERE status = 'storm'",
+        );
+      }
     },
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
   );

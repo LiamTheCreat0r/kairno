@@ -36,22 +36,20 @@ final dayControllerProvider = Provider<DayController>(
   (ref) => ref.watch(dayLoaderProvider).requireValue,
 );
 
-/// Où en est la journée, pour l'écran.
-enum DayPhase {
-  /// Il marche : la liste des habitudes.
-  walking,
+/// Ce qu'une habitude a donné un jour donné.
+enum DayMark { held, missed, rest, pending, unplanned }
 
-  /// Tout est tenu, il est assis au bivouac.
-  bivouac,
+/// Ce qu'on choisit en créant ou en modifiant une habitude.
+typedef HabitDraft = ({
+  String name,
+  HabitType type,
+  int target,
+  String? unit,
+  Set<int> weekdays,
+});
 
-  /// La journée est posée : à demain.
-  finished,
-
-  /// La journée d'avant n'a pas été tenue. On l'annonce avant de repartir.
-  storm,
-}
-
-/// Applique les règles du jeu. Source de vérité : la scène ne fait que suivre.
+/// Applique les règles du jeu. Source de vérité : les écrans et la scène ne
+/// font que suivre.
 ///
 /// Chaque changement est affiché puis enregistré aussitôt ; à l'ouverture, tout
 /// se déduit de la base.
@@ -71,21 +69,20 @@ class DayController extends ChangeNotifier {
   final DateTime Function() _now;
 
   List<Habit> _habits = const [];
-  Map<int, HabitLog> _logs = {};
-  late Day _day;
-  late int _base;
-  late DayState _state;
 
-  /// Journées terminées pas encore enregistrées : une tempête attend d'avoir
-  /// été annoncée.
-  List<Day> _closing = const [];
+  /// Les relevés de chaque journée, par habitude.
+  Map<DateTime, Map<int, HabitLog>> _logs = {};
+
+  /// Les journées terminées, de la plus ancienne à la plus récente.
+  List<Day> _past = const [];
+  late Day _day;
+  late DayState _state;
 
   /// Valeur d'avant, pour annuler un geste sans perdre le compte.
   final _before = <int, int>{};
 
   bool _campReached = false;
   bool _sceneLost = false;
-  bool _correcting = false;
   bool _saveFailed = false;
   bool _reloading = false;
   bool _disposed = false;
@@ -98,32 +95,58 @@ class DayController extends ChangeNotifier {
   /// La journée en cours.
   DateTime get date => _day.date;
 
-  /// Le mot laissé au bivouac.
+  /// Le mot du jour.
   String get note => _day.note ?? '';
-
-  /// Toutes les habitudes du sac.
-  Iterable<Habit> get habits => _habits.where((h) => h.archivedOn == null);
-
-  /// Les habitudes prévues aujourd'hui, dans le même ordre que `state.done`.
-  List<Habit> get planned => _plannedOn(_day.date);
-
-  int valueOf(Habit habit) => _logs[habit.id]?.value ?? 0;
-  DateTime? completedAt(Habit habit) => _logs[habit.id]?.completedAt;
 
   /// Le dernier geste n'a pas pu être enregistré.
   bool get saveFailed => _saveFailed;
 
-  /// Le randonneur est assis au bivouac (annoncé par la scène). Sans scène,
-  /// personne à attendre : il y est dès que tout est tenu.
-  bool get atCamp => _state.isComplete && (_campReached || _sceneLost);
+  // ---------- Les habitudes ----------
 
-  DayPhase get phase {
-    if (_state.isStorm) return DayPhase.storm;
-    if (_day.status == DayStatus.bivouac) return DayPhase.finished;
-    return atCamp && !_correcting ? DayPhase.bivouac : DayPhase.walking;
+  /// Toutes les habitudes gardées, prévues aujourd'hui ou non.
+  List<Habit> get habits => [
+    for (final habit in _habits)
+      if (habit.archivedOn == null) habit,
+  ];
+
+  /// Les habitudes prévues aujourd'hui, dans le même ordre que `state.done`.
+  List<Habit> get planned => [
+    for (final habit in _habits)
+      if (isPlanned(habit, date)) habit,
+  ];
+
+  bool get isFull => habits.length >= maxHabits;
+
+  Habit? habit(int id) => habits.where((h) => h.id == id).firstOrNull;
+
+  int valueOf(Habit habit) => _log(habit, date)?.value ?? 0;
+  bool isDone(Habit habit) => isHeld(habit, valueOf(habit));
+  DateTime? completedAt(Habit habit) => _log(habit, date)?.completedAt;
+
+  HabitLog? _log(Habit habit, DateTime date) => _logs[date]?[habit.id];
+
+  /// Les sept derniers jours, aujourd'hui compris.
+  List<DayMark> lastDays(Habit habit) => [
+    for (var ago = 6; ago >= 0; ago--)
+      _mark(habit, date.subtract(Duration(days: ago))),
+  ];
+
+  DayMark _mark(Habit habit, DateTime on) {
+    if (on == date) {
+      if (isDone(habit)) return DayMark.held;
+      if (isResting) return DayMark.rest;
+      return isPlanned(habit, on) ? DayMark.pending : DayMark.unplanned;
+    }
+    // La cible a pu changer depuis : c'est l'heure notée ce jour-là qui compte.
+    if (_log(habit, on)?.completedAt != null) return DayMark.held;
+    if (!isPlanned(habit, on)) return DayMark.unplanned;
+    final day = _past.where((d) => d.date == on).firstOrNull;
+    return switch (day?.status) {
+      null => DayMark.unplanned,
+      DayStatus.refuge => DayMark.rest,
+      _ => DayMark.missed,
+    };
   }
-
-  // ---------- Les gestes ----------
 
   /// Tient l'habitude, ou annule et retrouve la valeur d'avant.
   void toggle(Habit habit) {
@@ -139,54 +162,131 @@ class DayController extends ChangeNotifier {
 
   void _setValue(Habit habit, int value) {
     final before = valueOf(habit);
-    if (phase != DayPhase.walking || value == before) return;
+    if (isResting || value == before) return;
     _before[habit.id] = before;
-    final log = HabitLog(
-      habitId: habit.id,
-      date: _day.date,
-      value: value,
-      completedAt: isHeld(habit, value) ? _now() : null,
-    );
-    _logs[habit.id] = log;
-    _correcting = false;
-    _save(() => _repository.saveLog(log));
+    _setLog(habit, value);
     _refresh();
   }
+
+  void _setLog(Habit habit, int value) {
+    final log = HabitLog(
+      habitId: habit.id,
+      date: date,
+      value: value,
+      completedAt: isHeld(habit, value) ? completedAt(habit) ?? _now() : null,
+    );
+    (_logs[date] ??= {})[habit.id] = log;
+    _save(() => _repository.saveLog(log));
+  }
+
+  Future<void> addHabit(HabitDraft draft) async {
+    if (isFull) return;
+    final habit = HabitsCompanion.insert(
+      name: draft.name,
+      type: draft.type,
+      target: Value(draft.target),
+      unit: Value(draft.unit),
+      weekdays: Value(draft.weekdays),
+      position: _habits.isEmpty ? 0 : _habits.last.position + 1,
+      createdOn: date,
+    );
+    await _save(() async {
+      final added = await _repository.addHabit(habit);
+      if (_disposed) return;
+      _habits = [..._habits, added];
+      _refresh();
+    });
+  }
+
+  void editHabit(Habit habit, HabitDraft draft) {
+    final edited = habit.copyWith(
+      name: draft.name,
+      type: draft.type,
+      target: draft.target,
+      unit: Value(draft.unit),
+      weekdays: draft.weekdays,
+    );
+    // Une case cochée le reste, même si l'habitude se compte désormais.
+    final held = isDone(habit);
+    final value = held ? edited.target : valueOf(habit);
+    _replace(edited);
+    if (_log(habit, date) != null) {
+      _setLog(edited, value.clamp(0, edited.target));
+    }
+    _before.remove(habit.id);
+    _refresh();
+  }
+
+  /// Archivée et non supprimée : le carnet reste juste.
+  void archive(Habit habit) {
+    _replace(habit.copyWith(archivedOn: Value(date)));
+    _refresh();
+  }
+
+  void restore(int id) {
+    if (isFull) return;
+    final habit = _habits.firstWhere((h) => h.id == id);
+    _replace(habit.copyWith(archivedOn: const Value(null)));
+    _refresh();
+  }
+
+  void _replace(Habit habit) {
+    _habits = [for (final h in _habits) h.id == habit.id ? habit : h];
+    _save(() => _repository.saveHabit(habit));
+  }
+
+  // ---------- La journée ----------
 
   void write(String note) =>
       _setDay(_day.copyWith(note: Value(note.trim().isEmpty ? null : note)));
 
-  /// Pose la journée : l'altitude est acquise.
-  void finish() {
-    if (phase != DayPhase.bivouac) return;
-    final result = outcome(planned, valueOf);
-    _setDay(_day.copyWith(status: result.status, meters: result.meters));
+  bool get isResting => _day.status == DayStatus.refuge;
+
+  /// Le jour de repos de la semaine n'a pas encore été pris.
+  bool get hasRest =>
+      !_past.any((d) => d.status == DayStatus.refuge && sameWeek(d.date, date));
+
+  /// Un jour de repos : rien à faire, rien à perdre.
+  void rest() {
+    if (isResting || !hasRest || _state.isComplete) return;
+    _setDay(
+      _day.copyWith(
+        status: DayStatus.refuge,
+        meters: outcome(planned, valueOf).meters,
+      ),
+    );
   }
 
-  /// Une erreur se corrige jusqu'à la fin de la journée.
-  void correct() {
-    if (phase != DayPhase.bivouac && phase != DayPhase.finished) return;
-    _correcting = true;
+  void walkAnyway() {
+    if (!isResting) return;
     _setDay(_day.copyWith(status: DayStatus.ongoing, meters: 0));
   }
 
-  /// Rien à corriger, finalement.
-  void backToCamp() {
-    _correcting = false;
-    notifyListeners();
-  }
+  // ---------- Le carnet ----------
 
-  /// Après une tempête : la nouvelle journée commence.
-  void setOut() {
-    if (phase != DayPhase.storm) return;
-    _openToday();
+  DateTime get startedOn => _past.firstOrNull?.date ?? date;
+
+  /// Mètres gagnés depuis le départ, aujourd'hui compris.
+  int get climbed => _state.altitude - villageAltitude;
+
+  /// Les journées terminées, de la plus récente à la plus ancienne, avec
+  /// l'altitude du soir.
+  List<({Day day, int altitude})> get history {
+    var altitude = villageAltitude;
+    return [
+      for (final day in _past) (day: day, altitude: altitude += day.meters),
+    ].reversed.toList();
   }
 
   // ---------- La scène ----------
 
+  /// Le randonneur est assis au bivouac (annoncé par la scène). Sans scène,
+  /// personne à attendre : il y est dès que tout est tenu.
+  bool get atCamp => _state.isComplete && (_campReached || _sceneLost);
+
   /// La scène peut l'annoncer juste après une habitude décochée : on l'ignore.
   void campReached() {
-    if (_campReached || !(_state.isComplete || _state.isStorm)) return;
+    if (_campReached || !_state.isComplete) return;
     _campReached = true;
     notifyListeners();
   }
@@ -202,7 +302,7 @@ class DayController extends ChangeNotifier {
 
   /// Passe à la journée en cours si la précédente est finie.
   Future<void> catchUp() async {
-    if (logicalDate(_now()).isAfter(_day.date)) {
+    if (logicalDate(_now()).isAfter(date)) {
       await _reload();
     } else {
       _watchDayEnd();
@@ -210,10 +310,8 @@ class DayController extends ChangeNotifier {
   }
 
   /// Pour essayer l'appli sans attendre 4 h. La vraie date rattrapera.
-  Future<void> skipToTomorrow() async {
-    if (phase == DayPhase.storm) return;
-    await _reload(DateTime.utc(date.year, date.month, date.day + 1));
-  }
+  Future<void> skipToTomorrow() =>
+      _reload(DateTime.utc(date.year, date.month, date.day + 1));
 
   Future<void> _reload([DateTime? today]) async {
     if (_reloading) return;
@@ -237,56 +335,44 @@ class DayController extends ChangeNotifier {
     }
     if (_disposed) return;
     _habits = journal.habits;
-    _logs = {...journal.logs};
+    _logs = {};
+    for (final log in journal.logs) {
+      (_logs[log.date] ??= {})[log.habitId] = log;
+    }
     final last = journal.days.lastOrNull;
     // Un voyage vers l'ouest ne fait pas revenir à la veille.
     if (last != null && last.date.isAfter(today)) today = last.date;
+    _before.clear();
+    _campReached = false;
 
-    final resumes = last?.date == today;
-    _closing = [
-      if (last != null && !resumes) ...[
-        if (last.status == DayStatus.ongoing) _close(last, valueOf),
+    if (last?.date == today) {
+      _past = journal.days.sublist(0, journal.days.length - 1);
+      // Une journée posée avant l'heure reste ouverte jusqu'à 4 h.
+      _day = last!.status == DayStatus.refuge
+          ? last
+          : last.copyWith(status: DayStatus.ongoing, meters: 0);
+      _refresh();
+      return;
+    }
+    final closed = [
+      if (last != null) ...[
+        if (last.status == DayStatus.ongoing) _close(last),
         for (
           var date = last.date.add(const Duration(days: 1));
           date.isBefore(today);
           date = date.add(const Duration(days: 1))
         )
-          _close(_newDay(date, last.seed), (_) => 0),
+          _close(_newDay(date, last.seed)),
       ],
     ];
-    _day = resumes ? last! : _newDay(today, last?.seed ?? _firstSeed);
-    _base = altitudeAfter([
-      ...journal.days.where((d) => d.date.isBefore(today)),
-      ..._closing.where((d) => d.status == DayStatus.bivouac),
-    ]);
-    _before.clear();
-    _campReached = _correcting = false;
-
-    if (_closing.any((d) => d.status == DayStatus.storm)) {
-      // La journée d'hier reste à l'écran, sous la tempête.
-      final planned = _plannedOn(last!.date);
-      _state = DayState(
-        done: [for (final h in planned) isHeld(h, valueOf(h))],
-        day: _number(last.date),
-        base: _base,
-        seed: last.seed,
-        mode: DayMode.storm,
-      );
-      _watchDayEnd();
-      notifyListeners();
-    } else if (resumes) {
-      _refresh();
-    } else {
-      _openToday();
-    }
-  }
-
-  void _openToday() {
-    final days = [..._closing, _day];
-    _closing = const [];
-    _logs = {};
-    _campReached = false;
-    _save(() => _repository.saveDays(days));
+    _past = [
+      for (final day in journal.days)
+        if (day.status != DayStatus.ongoing) day,
+      ...closed,
+    ];
+    _day = _newDay(today, last?.seed ?? _firstSeed);
+    final opened = [...closed, _day];
+    _save(() => _repository.saveDays(opened));
     _refresh();
   }
 
@@ -295,19 +381,13 @@ class DayController extends ChangeNotifier {
   Day _newDay(DateTime date, int seed) =>
       Day(date: date, status: DayStatus.ongoing, meters: 0, seed: seed);
 
-  Day _close(Day day, int Function(Habit) valueOf) {
-    final result = outcome(_plannedOn(day.date), valueOf);
+  Day _close(Day day) {
+    final result = outcome(
+      _habits.where((h) => isPlanned(h, day.date)),
+      (h) => _log(h, day.date)?.value ?? 0,
+    );
     return day.copyWith(status: result.status, meters: result.meters);
   }
-
-  List<Habit> _plannedOn(DateTime date) => [
-    for (final habit in _habits)
-      if (isPlanned(habit, date)) habit,
-  ];
-
-  /// Un numéro par journée : la scène voit ainsi qu'on a changé de jour.
-  static int _number(DateTime date) =>
-      date.millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
 
   // ---------- Affichage et sauvegarde ----------
 
@@ -319,10 +399,12 @@ class DayController extends ChangeNotifier {
 
   void _refresh() {
     final next = DayState(
-      done: [for (final h in planned) isHeld(h, valueOf(h))],
-      day: _number(_day.date),
-      base: _base,
+      done: [for (final h in planned) isDone(h)],
+      // Un numéro par journée : la scène voit ainsi qu'on a changé de jour.
+      day: date.millisecondsSinceEpoch ~/ Duration.millisecondsPerDay,
+      base: altitudeAfter(_past),
       seed: _day.seed,
+      mode: isResting ? DayMode.rest : DayMode.walk,
     );
     if (!next.isComplete) _campReached = false;
     _state = next;
@@ -332,15 +414,18 @@ class DayController extends ChangeNotifier {
 
   void _watchDayEnd() {
     _dayEnd?.cancel();
-    final wait = endOfDay(_day.date).difference(_now());
+    final wait = endOfDay(date).difference(_now());
     // Une seconde de marge : jamais réveillé juste avant l'heure.
     _dayEnd = Timer(wait + const Duration(seconds: 1), catchUp);
   }
 
   /// Les écritures se suivent dans l'ordre des gestes.
-  void _save(Future<void> Function() write) {
+  Future<void> _save(Future<void> Function() write) {
     _saveFailed = false;
-    _writes = _writes.then((_) => write()).catchError((Object e, StackTrace s) {
+    return _writes = _writes.then((_) => write()).catchError((
+      Object e,
+      StackTrace s,
+    ) {
       _report(e, s);
       if (_disposed) return;
       _saveFailed = true;

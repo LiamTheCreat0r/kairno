@@ -12,9 +12,10 @@ const _months = [
 
 const _numbers = ['zéro', 'une', 'deux', 'trois', 'quatre', 'cinq'];
 
-/// « Mardi 22 décembre », « Vendredi 1er janvier ».
-String formatDate(DateTime date) =>
-    '${_weekdays[date.weekday - 1]} '
+/// « Mardi 22 décembre », « Vendredi 1er janvier », ou sans le jour de la
+/// semaine : « 22 décembre ».
+String formatDate(DateTime date, {bool weekday = true}) =>
+    '${weekday ? '${_weekdays[date.weekday - 1]} ' : ''}'
     '${date.day == 1 ? '1er' : date.day} ${_months[date.month - 1]}';
 
 /// « 6 h 52 », « 21 h ».
