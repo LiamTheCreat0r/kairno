@@ -2,7 +2,7 @@
 
 Appli mobile (Flutter) de suivi d'habitudes, ludique et contemplative. Un randonneur monte une montagne : tes objectifs du jour le font progresser. L'interface est en français, on se tutoie.
 
-État : la scène tourne dans l'appli Flutter (WebView), pilotée par un écran provisoire, sans sauvegarde. Le prototype web `kairno_3d.html` reste comme référence, ne pas le modifier. Le nom « Kairno » est provisoire (applis proches : Kairn, KAIRO, Kairo ; vérification INPI à faire).
+État : la scène 3D est native (`flutter_scene`), pilotée par un écran provisoire, sans sauvegarde. Le prototype web `kairno_3d.html` reste comme référence, ne pas le modifier. Le nom « Kairno » est provisoire (applis proches : Kairn, KAIRO, Kairo ; vérification INPI à faire).
 
 ## Règles du jeu
 
@@ -26,44 +26,42 @@ Appli mobile (Flutter) de suivi d'habitudes, ludique et contemplative. Un randon
 
 Pistes rejetées, ne pas y revenir : claymorphism, escalade de paroi, vue très large ou très proche.
 
-## La scène : `assets/scene/`
+## La scène : `lib/scene/` et `assets/scene/`
 
-`index.html`, `scene.js` et Three.js r128 embarqué. Tout est généré en code, aucun modèle 3D, aucun texte.
+Rendue par `flutter_scene` (Flutter GPU). Portage en Dart du prototype Three.js : tout est généré en code, aucun modèle 3D, aucun texte.
 
-Repères dans `scene.js` :
-- `S` : dernier état reçu de Flutter ; `GRADE`, `SPAN` : pente, amplitude à l'écran
-- `chunk()`, `stream()` : terrain créé devant, effacé derrière
-- `pitchCamp()`, `addCairn()`, `dropCairn()` : bivouac et cairns
-- `step()`, `solve()` : pas et cinématique inverse des membres
-- `post` : shader de tramage ; `update()`, `draw()`, `tick()` : animation, rendu, boucle à 30 images/s
-- `setState()` : compare à l'ancien état pour animer ; le tout premier état s'affiche sans animation
+- `mountain.dart` : `Mountain`, la scène entière. `show(DayState)` compare à l'ancien état pour animer (le premier s'affiche tel quel), `update(dt)` avance, `onArrived` annonce le bivouac
+- `terrain.dart` : sol infini par tronçons de 6 m, sentier, bivouacs ; Dart pur, testé
+- `hiker.dart` : pas plantés, cinématique inverse des membres, écharpe, traces
+- `shapes.dart`, `math.dart` : formes à facettes, bruit reproductible, rotations ; Dart pur, testé
+- `mountain_view.dart` : widget, boucle à 30 images/s, rotation au doigt, mesures
+- `assets/scene/*.fmat` : matières (`mountain`, `sky`, `snow`) ; `dither.frag` : tramage. Compilés par `hook/build.dart`
+
+À savoir :
+- Les matières calculent des couleurs « brutes », comme le prototype ; seul `dither.frag` choisit les couleurs affichées.
+- Alpha d'un sommet : 1 = éclairé, 0 = brille de lui-même (flammes, écharpe).
+- `flutter_scene` est en 0.x : lire son CHANGELOG avant toute mise à jour.
+- `dither.frag` doit rester compilé en GLSL ES 3.00, sinon écran noir en OpenGL ES.
 
 ## Architecture
 
-WebView d'abord, pour valider l'idée vite. Migration vers `flutter_scene` à étudier plus tard.
-
-- **Flutter** : objectifs, boutons, altitude, textes, rappels, sauvegarde. Source de vérité de l'état.
-- **WebView** : seulement la montagne.
-- `lib/day/` : `DayState`, `DayController` (règles du jeu), écran provisoire
-- `lib/scene/` : `SceneBridge` (pont, testable sans WebView), `SceneView`
-- Le pont :
-  - Flutter vers scène : `kairno.setState({done, day, base, seed, mode})`, `pause()`, `resume()`, `stats(actif)`
-  - scène vers Flutter, en JSON sur le canal `KairnoBridge` : `ready`, `arrivedAtCamp` (aussi après une tempête), `stats`, `error`
+- `lib/day/` : `DayState`, `DayController` (règles du jeu, source de vérité), écran provisoire
+- `lib/scene/` : montre l'état, ne décide jamais des règles
 - Le panneau garde une hauteur constante, pour ne pas redimensionner la scène en pleine marche.
 
-Tester sur un téléphone : `flutter run --profile` (affiche images/s et temps de calcul par image ; absent en release).
+Tester sur un téléphone : `flutter run --profile`. Le coin de la scène affiche les images/s de l'appli (60 quand l'altitude défile), puis les temps de calcul et de dessin ; absent en release.
 
 ## Contraintes
 
 - Batterie : viser 30 images/s, mettre en pause en arrière-plan ou quand la scène est masquée.
-- Doit marcher hors ligne : Three.js et les polices sont dans les assets.
-- Respecter la réduction des animations (déjà gérée par `prefers-reduced-motion`).
+- Doit marcher hors ligne : tout est dans l'appli.
+- Respecter la réduction des animations (`Mountain.still`).
 - Testé sur émulateur Android seulement : fluidité et chauffe restent à mesurer sur un vrai téléphone.
 
 ## Étapes
 
 1. (fait) Créer le projet Flutter et ranger la scène dans `assets/scene/`.
-2. (fait, sauf l'essai sur un vrai téléphone) Isoler la scène, écrire le pont, l'afficher en WebView.
+2. (fait, sauf l'essai sur un vrai téléphone) Afficher la scène dans l'appli, pilotée par Flutter. D'abord en WebView, remplacée par `flutter_scene`.
 3. Écran du jour en widgets Flutter, avec sauvegarde locale.
 4. Création et modification des objectifs, jours de repos, passage automatique au jour suivant.
 5. Rappels.
