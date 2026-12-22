@@ -2,16 +2,20 @@
 
 Appli mobile (Flutter) de suivi d'habitudes, ludique et contemplative. Un randonneur monte une montagne : tes objectifs du jour le font progresser. L'interface est en français, on se tutoie.
 
-État : la scène 3D est native (`flutter_scene`), pilotée par un écran provisoire, sans sauvegarde. Le prototype web `kairno_3d.html` reste comme référence, ne pas le modifier. Le nom « Kairno » est provisoire (applis proches : Kairn, KAIRO, Kairo ; vérification INPI à faire).
+**`PLAN.md` fait foi** pour les règles, les données et les étapes ; les écrans visés sont dans `maquettes/`.
+
+État : étapes 1 à 3 du plan faites, réorganisées autour d'un accueil en liste (`maquettes/AccueilListe.png`), avec le jour de repos et un premier carnet. Pas encore : minuteur et rappels (4), relief dessiné à partir des vraies journées (6), premier lancement (7). La scène 3D est native (`flutter_scene`). Le prototype web `kairno_3d.html` reste comme référence, ne pas le modifier. Le nom « Kairno » est provisoire (applis proches : Kairn, KAIRO, Kairo ; vérification INPI à faire).
 
 ## Règles du jeu
 
-- L'utilisateur a quelques objectifs par jour (4 dans le prototype, 5 maximum proposé, non validé).
+Voir `PLAN.md`. Côté scène :
+
 - Le randonneur marche en permanence sur un terrain infini. Seul le bivouac l'arrête.
-- Chaque objectif coché : +30 m, un cairn apparaît au bord du sentier, et il monte à l'écran, du bas à gauche vers le haut à droite. Décocher annule.
-- Tout est coché : il rejoint le bivouac, la nuit tombe, il s'assoit près du feu. Le jour suivant s'enchaîne sans coupure.
-- Jour raté : tempête, il redescend au dernier bivouac. On perd les mètres du jour, jamais plus.
-- Jours de repos (à concevoir) : bivouac ou chalet, sans rien perdre, à la manière des jours protégés de Duolingo.
+- Chaque habitude tenue : un cairn apparaît au bord du sentier, et il monte à l'écran, du bas à gauche vers le haut à droite. Décocher annule.
+- Tout est tenu : il rejoint le bivouac et s'assoit près du feu. Le jour suivant s'enchaîne sans coupure.
+- Jour de repos : assis devant la tente.
+- Le jour et la nuit suivent l'heure du téléphone (`nightAt`), jamais les habitudes. La nuit, il marche avec une lampe.
+- La scène sait aussi montrer une tempête (`DayMode.storm`), mais les règles ne s'en servent plus : on ne redescend jamais.
 - Ton : jamais culpabilisant.
 
 ## Direction visuelle validée
@@ -34,6 +38,7 @@ Rendue par `flutter_scene` (Flutter GPU). Portage en Dart du prototype Three.js 
 - `terrain.dart` : sol infini par tronçons de 6 m, sentier, bivouacs ; Dart pur, testé
 - `hiker.dart` : pas plantés, cinématique inverse des membres, écharpe, traces
 - `shapes.dart`, `math.dart` : formes à facettes, bruit reproductible, rotations ; Dart pur, testé
+- `daylight.dart` : lever et coucher selon la saison, à la latitude de la France ; Dart pur, testé
 - `mountain_view.dart` : widget, boucle à 30 images/s, rotation au doigt, mesures
 - `assets/scene/*.fmat` : matières (`mountain`, `sky`, `snow`) ; `dither.frag` : tramage. Compilés par `hook/build.dart`
 
@@ -45,27 +50,28 @@ Rendue par `flutter_scene` (Flutter GPU). Portage en Dart du prototype Three.js 
 
 ## Architecture
 
-- `lib/day/` : `DayState`, `DayController` (règles du jeu, source de vérité), écran provisoire
-- `lib/scene/` : montre l'état, ne décide jamais des règles
-- Le panneau garde une hauteur constante, pour ne pas redimensionner la scène en pleine marche.
+- La liste passe avant la montagne : Liam trouvait l'appli trop « jeu vidéo ». Ne pas remettre de 3D dans l'accueil
+- `lib/router.dart`, `lib/shell.dart` : trois onglets (go_router), gardés en vie. La scène ne se charge qu'à la première visite de Montagne ; `TickerMode` la met en pause quand un autre onglet la cache
+- `lib/today/` : l'accueil, avec les 14 prochains jours (`DayStrip`). La case tient l'habitude (ou compte un de plus), le reste de la ligne ouvre sa feuille
+- `lib/habit/` : créer et modifier une habitude ou une tâche
+- Une tâche d'un seul jour est une `Habit` avec `onDay` : `habits` ne la contient pas, `planned` oui. Pas faite, `_carryOver` la passe à aujourd'hui
+- `lib/theme.dart` : `mountainTheme` (sombre) et `paperTheme` (clair). `FilledButton` = action principale, `FilledButton.tonal` = secondaire
+- `lib/ui/` : composants communs. `StairBorder` (coins en escalier) s'emploie partout où Flutter attend une forme, d'où un `ShapeBorder` plutôt que le `CustomClipper` du plan
+- `lib/data/` : base Drift. Après un changement dans `tables.dart` : `dart run build_runner build`
+- `lib/day/` : la journée
+  - `rules.dart` : règles du plan, fonctions pures. Une journée est une date UTC sans heure (`logicalDate`, coupure à 4 h)
+  - `day_controller.dart` : source de vérité. Chaque geste est affiché puis enregistré ; à l'ouverture, tout se déduit de la base
+  - `day_repository.dart` : lectures et écritures. `addFirstHabits` remplit la liste, provisoire jusqu'à l'étape 7
+  - `mountain_screen.dart` : l'onglet Montagne ; `DayState` : ce que la scène reçoit
+- `lib/carnet/` : le relief est encore une image
+- `lib/scene/` : montre l'état, ne décide jamais des règles. Si elle ne charge pas, `DayController.sceneLost` laisse la journée se terminer sans elle
+- Le panneau de Montagne garde une hauteur constante, pour ne pas redimensionner la scène en pleine marche.
 
-Tester sur un téléphone : `flutter run --profile`. Le coin de la scène affiche les images/s de l'appli (60 quand l'altitude défile), puis les temps de calcul et de dessin ; absent en release.
+Tester sur un téléphone : `flutter run --profile`. « Test : jour suivant » passe au lendemain sans attendre 4 h. Le coin de la scène affiche les images/s de l'appli (60 quand l'altitude défile), puis les temps de calcul et de dessin. Les deux sont absents en release.
 
 ## Contraintes
 
 - Batterie : viser 30 images/s, mettre en pause en arrière-plan ou quand la scène est masquée.
 - Doit marcher hors ligne : tout est dans l'appli.
 - Respecter la réduction des animations (`Mountain.still`).
-- Testé sur émulateur Android seulement : fluidité et chauffe restent à mesurer sur un vrai téléphone.
-
-## Étapes
-
-1. (fait) Créer le projet Flutter et ranger la scène dans `assets/scene/`.
-2. (fait, sauf l'essai sur un vrai téléphone) Afficher la scène dans l'appli, pilotée par Flutter. D'abord en WebView, remplacée par `flutter_scene`.
-3. Écran du jour en widgets Flutter, avec sauvegarde locale.
-4. Création et modification des objectifs, jours de repos, passage automatique au jour suivant.
-5. Rappels.
-
-## À décider
-
-Android d'abord, iPhone ensuite ou non ; nombre maximum d'objectifs ; règle exacte des jours de repos ; heure de fin de journée.
+- Pixel 8a : 29 images/s au lancement (étape 1). La fluidité dans la durée et la chauffe restent à mesurer.

@@ -3,11 +3,13 @@ import 'dart:ui' show FramePhase, FrameTiming;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_scene/scene.dart' show SceneCanvasRendering;
 
 import '../day/day_controller.dart';
 import '../theme.dart';
+import 'daylight.dart';
 import 'mountain.dart';
 
 /// Grain fin : pixels logiques par pixel tramé.
@@ -34,6 +36,9 @@ class _MountainViewState extends State<MountainView> {
   Mountain? _mountain;
   Object? _error;
 
+  /// Il fait nuit : l'heure et la batterie du téléphone s'écrivent en clair.
+  bool _dark = true;
+
   bool _visible = true;
   Timer? _sleep;
   int? _frame;
@@ -51,6 +56,7 @@ class _MountainViewState extends State<MountainView> {
       if (!mounted) return;
       mountain
         ..onArrived = widget.day.campReached
+        ..darkness = nightAt(widget.day.now)
         ..still = MediaQuery.disableAnimationsOf(context)
         ..show(widget.day.state);
       widget.day.addListener(_show);
@@ -58,7 +64,9 @@ class _MountainViewState extends State<MountainView> {
       _schedule();
     } on Object catch (error, stack) {
       debugPrint('Montagne : $error\n$stack');
-      if (mounted) setState(() => _error = error);
+      if (!mounted) return;
+      setState(() => _error = error);
+      widget.day.sceneLost();
     }
   }
 
@@ -96,7 +104,11 @@ class _MountainViewState extends State<MountainView> {
     final last = _last ?? now - _period;
     _last = now;
     final dt = (now - last).inMicroseconds / 1e6;
-    _mountain!.update(dt.clamp(0, .05));
+    final darkness = nightAt(widget.day.now);
+    _mountain!
+      ..darkness = darkness
+      ..update(dt.clamp(0, .05));
+    if (darkness > .5 != _dark) setState(() => _dark = darkness > .5);
     _repaint.now();
     _sleep = Timer(_period - _wakeUpEarly, _schedule);
   }
@@ -110,7 +122,12 @@ class _MountainViewState extends State<MountainView> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+    value: _dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+    child: _scene(),
+  );
+
+  Widget _scene() {
     final mountain = _mountain;
     if (_error != null) {
       return const Center(
@@ -118,7 +135,7 @@ class _MountainViewState extends State<MountainView> {
           padding: EdgeInsets.all(32),
           child: Text(
             'La montagne ne peut pas s’afficher ici. '
-            'Tes objectifs restent disponibles.',
+            'Tes habitudes restent disponibles.',
             textAlign: TextAlign.center,
           ),
         ),
