@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../day/day_controller.dart';
+import '../day/french.dart';
 import '../theme.dart';
 
 /// Les habitudes. En lecture seule jusqu'à l'étape 3 (créer, modifier,
@@ -67,14 +68,14 @@ class SacScreen extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            habit,
+                            habit.name,
                             style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
                           Text(
-                            'Tous les jours',
+                            formatWeekdays(habit.weekdays),
                             style: TextStyle(
                               fontSize: 14,
                               height: 1.4,

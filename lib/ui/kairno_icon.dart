@@ -18,6 +18,10 @@ enum KairnoIcons {
   ]),
   check([
     [(5, 12.5), (10, 17.5), (19.5, 7)],
+  ]),
+  plus([
+    [(12, 4), (12, 20)],
+    [(4, 12), (20, 12)],
   ]);
 
   const KairnoIcons(this.strokes);

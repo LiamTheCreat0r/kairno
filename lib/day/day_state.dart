@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-/// Mètres gagnés par objectif coché.
-const metersPerHabit = 30;
+import 'rules.dart';
 
 /// Le randonneur monte, ou redescend dans la tempête.
 enum DayMode { walk, storm }
@@ -19,6 +18,8 @@ class DayState {
 
   /// Objectifs cochés, dans l'ordre d'affichage.
   final List<bool> done;
+
+  /// Numéro de la journée : change quand on passe au lendemain.
   final int day;
 
   /// Altitude du dernier bivouac.
@@ -33,13 +34,4 @@ class DayState {
   bool get isStorm => mode == DayMode.storm;
   bool get isComplete => !isStorm && done.isNotEmpty && remaining == 0;
   int get altitude => base + (isStorm ? 0 : doneCount * metersPerHabit);
-
-  DayState copyWith({List<bool>? done, int? day, int? base, DayMode? mode}) =>
-      DayState(
-        done: done ?? this.done,
-        day: day ?? this.day,
-        base: base ?? this.base,
-        seed: seed,
-        mode: mode ?? this.mode,
-      );
 }

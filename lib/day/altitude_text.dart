@@ -64,9 +64,6 @@ class _AltitudeTextState extends State<AltitudeText>
               TextSpan(text: ' m', style: TextStyle(fontSize: 22)),
             ],
           ),
-          // Déjà très grand : agrandi sans limite, il cacherait la montagne.
-          textScaler: MediaQuery.textScalerOf(context)
-              .clamp(maxScaleFactor: 1.3),
           style: const TextStyle(
             fontFamily: altitudeFont,
             fontSize: 44,

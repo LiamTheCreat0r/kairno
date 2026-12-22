@@ -31,6 +31,8 @@ class KairnoShell extends StatelessWidget {
       child: Theme(
         data: onMountain ? mountainTheme : paperTheme,
         child: Scaffold(
+          // Chaque onglet s'arrange du clavier : la montagne garde sa taille.
+          resizeToAvoidBottomInset: false,
           body: tabs,
           // Flutter lit ici le style des boutons système du bas, et en haut de
           // l'écran celui de la barre d'état.

@@ -4,7 +4,7 @@ Appli mobile (Flutter) de suivi d'habitudes, ludique et contemplative. Un randon
 
 **`PLAN.md` fait foi** pour les règles, les données et les étapes ; les écrans visés sont dans `maquettes/`.
 
-État : étape 1 du plan faite (socle). La scène 3D est native (`flutter_scene`) ; la base locale existe mais rien n'y est encore enregistré. Le prototype web `kairno_3d.html` reste comme référence, ne pas le modifier. Le nom « Kairno » est provisoire (applis proches : Kairn, KAIRO, Kairo ; vérification INPI à faire).
+État : étapes 1 (socle) et 2 (une journée complète, sauvegardée) du plan faites. La scène 3D est native (`flutter_scene`). Le prototype web `kairno_3d.html` reste comme référence, ne pas le modifier. Le nom « Kairno » est provisoire (applis proches : Kairn, KAIRO, Kairo ; vérification INPI à faire).
 
 ## Règles du jeu
 
@@ -51,16 +51,21 @@ Rendue par `flutter_scene` (Flutter GPU). Portage en Dart du prototype Three.js 
 - `lib/theme.dart` : `mountainTheme` (sombre) et `paperTheme` (clair). `FilledButton` = action principale, `FilledButton.tonal` = secondaire
 - `lib/ui/` : composants communs. `StairBorder` (coins en escalier) s'emploie partout où Flutter attend une forme, d'où un `ShapeBorder` plutôt que le `CustomClipper` du plan
 - `lib/data/` : base Drift. Après un changement dans `tables.dart` : `dart run build_runner build`
-- `lib/day/` : `DayState`, `DayController` (règles du jeu, source de vérité), écran du jour. Habitudes en dur jusqu'à l'étape 3
+- `lib/day/` : la journée
+  - `rules.dart` : règles du plan, fonctions pures. Une journée est une date UTC sans heure (`logicalDate`, coupure à 4 h)
+  - `day_controller.dart` : source de vérité. Chaque geste est affiché puis enregistré ; à l'ouverture, tout se déduit de la base. Une tempête n'est écrite dans l'historique qu'une fois annoncée (`setOut`)
+  - `day_repository.dart` : lectures et écritures. `addFirstHabits` remplit le sac, provisoire jusqu'aux étapes 3 et 7
+  - `day_panel.dart` : un visage par `DayPhase`, tous à la même hauteur
+  - `DayState` : ce que la scène reçoit
 - `lib/carnet/`, `lib/sac/` : écrans provisoires (étapes 6 et 3)
 - `lib/scene/` : montre l'état, ne décide jamais des règles. Si elle ne charge pas, `DayController.sceneLost` laisse la journée se terminer sans elle
 - Le panneau garde une hauteur constante, pour ne pas redimensionner la scène en pleine marche.
 
-Tester sur un téléphone : `flutter run --profile`. Le coin de la scène affiche les images/s de l'appli (60 quand l'altitude défile), puis les temps de calcul et de dessin ; absent en release.
+Tester sur un téléphone : `flutter run --profile`. « Test : jour suivant » passe au lendemain sans attendre 4 h. Le coin de la scène affiche les images/s de l'appli (60 quand l'altitude défile), puis les temps de calcul et de dessin. Les deux sont absents en release.
 
 ## Contraintes
 
 - Batterie : viser 30 images/s, mettre en pause en arrière-plan ou quand la scène est masquée.
 - Doit marcher hors ligne : tout est dans l'appli.
 - Respecter la réduction des animations (`Mountain.still`).
-- Testé sur émulateur Android seulement : fluidité et chauffe restent à mesurer sur un vrai téléphone.
+- Pixel 8a : 29 images/s au lancement (étape 1). La fluidité dans la durée et la chauffe restent à mesurer.
