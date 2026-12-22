@@ -1,0 +1,53 @@
+// Lumière simple du prototype : ciel et sol, soleil avec ombres, feu de camp,
+// puis brouillard. Les couleurs restent « brutes » : dither.frag choisit
+// ensuite celles qu'on voit.
+//
+// Alpha du sommet : 1 = éclairé, 0 = brille de lui-même.
+material {
+  name: "Mountain",
+  shading_model: lit,
+  environment_lighting: false,
+  culling: none,
+  parameters: [
+    { type: vec3, name: sky_light, default: [0.5, 0.55, 0.58] },
+    { type: vec3, name: ground_light, default: [0.18, 0.22, 0.25] },
+    { type: vec3, name: fire_position, default: [0.0, 0.0, 0.0] },
+    { type: vec3, name: fire_light, default: [0.0, 0.0, 0.0] },
+    { type: vec3, name: fog_color, default: [0.76, 0.81, 0.86] },
+    { type: float, name: fog_near, default: 34.0 },
+    { type: float, name: fog_far, default: 330.0 },
+  ],
+}
+
+fragment {
+  void Surface(inout MaterialInputs material) {
+    vec4 color = GetVertexColor();
+    vec3 normal = GetWorldNormal();
+    vec3 light = mix(material_params.ground_light, material_params.sky_light,
+                     normal.y * 0.5 + 0.5);
+    highp vec3 to_fire = material_params.fire_position - GetWorldPosition();
+    highp float d = max(length(to_fire), 0.001);
+    light += material_params.fire_light * max(dot(normal, to_fire / d), 0.0) *
+             pow(clamp(1.0 - d / 8.0, 0.0, 1.0), 1.5);
+    material.base_color = vec4(color.rgb * color.a, 1.0);
+    material.emissive = color.rgb * mix(vec3(1.0), light, color.a);
+    material.metallic = 0.0;
+    material.roughness = 1.0;
+  }
+
+  LightTerms Light(MaterialInputs material, LightContext light) {
+    LightTerms terms;
+    terms.diffuse = material.base_color.rgb * light.color * light.shadow *
+                    max(dot(light.normal, light.light_vector), 0.0);
+    terms.specular = vec3(0.0);
+    return terms;
+  }
+
+  highp vec4 Composite(MaterialInputs material, LightingResult result) {
+    highp float d = length(v_viewvector);
+    highp float fog = clamp((d - material_params.fog_near) /
+        (material_params.fog_far - material_params.fog_near), 0.0, 1.0);
+    return vec4(mix(result.emissive + result.direct_diffuse,
+                    material_params.fog_color, fog), 1.0);
+  }
+}

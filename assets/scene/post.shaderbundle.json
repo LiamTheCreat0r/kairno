@@ -1,0 +1,6 @@
+{
+  "DitherFragment": {
+    "type": "fragment",
+    "file": "assets/scene/dither.frag"
+  }
+}
