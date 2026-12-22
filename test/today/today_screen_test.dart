@@ -56,7 +56,8 @@ void main() {
 
   testWidgets('ajouter une habitude avec juste un nom', (tester) async {
     await pumpKairno(tester);
-    await tap(tester, find.text('Ajouter une habitude'));
+    await tap(tester, find.text('Ajouter une tâche'));
+    await tap(tester, find.text('Régulièrement'));
     final save = find.widgetWithText(FilledButton, 'Ajouter');
     expect(tester.widget<FilledButton>(save).onPressed, isNull);
     await tester.enterText(find.byType(TextField), 'Étirements');
@@ -64,7 +65,41 @@ void main() {
     await tap(tester, save);
     expect(find.text('Étirements'), findsOneWidget);
     expect(find.text('0 sur 5'), findsOneWidget);
+
+    await tap(tester, find.text('Ajouter une tâche'));
+    expect(find.textContaining('c’est le maximum'), findsNothing);
+    await tap(tester, find.text('Régulièrement'));
     expect(find.textContaining('c’est le maximum'), findsOneWidget);
+  });
+
+  testWidgets('prévoir une tâche, la reporter, la retrouver', (tester) async {
+    await pumpKairno(tester);
+    await tap(tester, find.bySemanticsLabel('Mercredi 23 décembre'));
+    expect(find.text('Demain, 23 décembre'), findsOneWidget);
+    expect(find.text('4 prévues'), findsOneWidget);
+    await tap(tester, find.text('Ajouter une tâche'));
+    await tester.enterText(find.byType(TextField), 'Appeler le dentiste');
+    await tester.pumpAndSettle();
+    await tap(tester, find.widgetWithText(FilledButton, 'Ajouter'));
+    expect(find.text('5 prévues'), findsOneWidget);
+    expect(find.text('Appeler le dentiste'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('Mercredi 23 décembre, une tâche'),
+      findsOneWidget,
+    );
+
+    await tap(tester, find.text('Appeler le dentiste'));
+    await tap(tester, find.text('Reporter d’un jour'));
+    expect(find.text('4 prévues'), findsOneWidget);
+    await tap(tester, find.text('Annuler'));
+    expect(find.text('5 prévues'), findsOneWidget);
+
+    await tap(tester, find.bySemanticsLabel('Mardi 22 décembre'));
+    expect(find.text('Appeler le dentiste'), findsNothing);
+    await tap(tester, find.text('Test : jour suivant'));
+    expect(find.text('Juste aujourd’hui'), findsOneWidget);
+    await tap(tester, box('Appeler le dentiste'));
+    expect(find.text('1 sur 5'), findsOneWidget);
   });
 
   testWidgets('modifier les jours, puis retirer et annuler', (tester) async {

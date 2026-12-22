@@ -49,22 +49,32 @@ class _HabitSheet extends StatelessWidget {
   void _archive(BuildContext context) {
     Navigator.of(context).pop();
     day.archive(habit);
-    messenger
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('« ${habit.name} » est retirée.'),
-          persist: false,
-          action: SnackBarAction(
-            label: 'Annuler',
-            onPressed: () => day.restore(habit.id),
-          ),
-        ),
-      );
+    _announce('« ${habit.name} » est retirée.', () => day.restore(habit.id));
   }
+
+  void _postpone(BuildContext context, DateTime from) {
+    final to = from.add(const Duration(days: 1));
+    Navigator.of(context).pop();
+    day.moveTask(habit.id, to);
+    _announce(
+      '« ${habit.name} » passe au ${formatDate(to).toLowerCase()}.',
+      () => day.moveTask(habit.id, from),
+    );
+  }
+
+  void _announce(String text, VoidCallback undo) => messenger
+    ..clearSnackBars()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(text),
+        persist: false,
+        action: SnackBarAction(label: 'Annuler', onPressed: undo),
+      ),
+    );
 
   @override
   Widget build(BuildContext context) {
+    final onDay = habit.onDay;
     final counts =
         habit.type == HabitType.count &&
         isPlanned(habit, day.date) &&
@@ -82,7 +92,9 @@ class _HabitSheet extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              formatWeekdays(habit.weekdays),
+              onDay == null
+                  ? formatWeekdays(habit.weekdays)
+                  : formatDate(onDay),
               style: const TextStyle(fontSize: 15, color: KairnoColors.deep),
             ),
             if (counts) ...[
@@ -98,6 +110,15 @@ class _HabitSheet extends StatelessWidget {
               child: const Text('Modifier'),
             ),
             const SizedBox(height: 4),
+            if (onDay != null && !(onDay == day.date && day.isDone(habit)))
+              TextButton(
+                onPressed: () => _postpone(context, onDay),
+                child: Text(
+                  onDay == day.date
+                      ? 'Reporter à demain'
+                      : 'Reporter d’un jour',
+                ),
+              ),
             TextButton(
               onPressed: () => _archive(context),
               child: const Text('Retirer de ma liste'),

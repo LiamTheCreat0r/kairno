@@ -45,7 +45,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
       // Par-dessus les onglets.
-      screen('/habitude', (day, _) => HabitForm(day: day)),
+      screen(
+        '/habitude',
+        (day, state) => HabitForm(day: day, onDay: state.extra as DateTime?),
+      ),
       screen(
         '/habitude/:id',
         (day, state) => HabitForm(

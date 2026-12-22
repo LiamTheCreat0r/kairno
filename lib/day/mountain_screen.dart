@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
@@ -25,30 +24,25 @@ class MountainScreen extends StatelessWidget {
       // La scène n'est pas reconstruite à chaque changement d'état.
       child: scene,
       builder: (context, scene) {
-        // La nuit tombe avant l'arrivée au bivouac.
-        final night = day.state.isComplete;
-        return AnnotatedRegion<SystemUiOverlayStyle>(
-          value: night ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
-          child: Scaffold(
-            body: BottomPanel(
-              background: Stack(
-                fit: StackFit.expand,
-                children: [
-                  scene!,
-                  SafeArea(
-                    bottom: false,
-                    child: Align(
-                      alignment: Alignment.topLeft,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                        child: _Hud(day: day),
-                      ),
+        return Scaffold(
+          body: BottomPanel(
+            background: Stack(
+              fit: StackFit.expand,
+              children: [
+                scene!,
+                SafeArea(
+                  bottom: false,
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      child: _Hud(day: day),
                     ),
                   ),
-                ],
-              ),
-              child: _Progress(day: day),
+                ),
+              ],
             ),
+            child: _Progress(day: day),
           ),
         );
       },

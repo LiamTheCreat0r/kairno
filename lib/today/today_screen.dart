@@ -3,36 +3,55 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/database.dart';
 import '../day/altitude_text.dart';
 import '../day/day_controller.dart';
 import '../day/french.dart';
 import '../day/rules.dart';
 import '../theme.dart';
 import '../ui/day_segments.dart';
+import '../ui/day_strip.dart';
 import '../ui/kairno_icon.dart';
 import '../ui/stair_border.dart';
 import '../ui/stair_field.dart';
 import 'habit_row.dart';
 
-/// L'accueil : la liste du jour. La montagne n'y est qu'un rappel.
-class TodayScreen extends StatelessWidget {
+/// L'accueil : la liste du jour, et celle des jours à venir. La montagne n'y est
+/// qu'un rappel.
+class TodayScreen extends StatefulWidget {
   const TodayScreen({super.key, required this.day});
 
   final DayController day;
 
   @override
+  State<TodayScreen> createState() => _TodayScreenState();
+}
+
+class _TodayScreenState extends State<TodayScreen> {
+  /// Le jour montré. Null pour aujourd'hui.
+  DateTime? _selected;
+
+  void _select(DateTime date) =>
+      setState(() => _selected = date == widget.day.date ? null : date);
+
+  Future<void> _add(DateTime date) async {
+    final added = await context.push<DateTime>('/habitude', extra: date);
+    if (added != null && mounted) _select(added);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final day = widget.day;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: Scaffold(
         body: ListenableBuilder(
           listenable: day,
           builder: (context, _) {
-            final planned = day.planned;
-            final others = [
-              for (final habit in day.habits)
-                if (!planned.contains(habit)) habit,
-            ];
+            // Le jour choisi a pu arriver, ou passer, entre-temps.
+            final selected = _selected;
+            final later = selected != null && selected.isAfter(day.date);
+            final date = later ? selected : day.date;
             return ListView(
               padding: EdgeInsets.fromLTRB(
                 20,
@@ -41,45 +60,16 @@ class TodayScreen extends StatelessWidget {
                 24,
               ),
               children: [
-                _Header(day: day),
-                const SizedBox(height: 28),
-                if (planned.isNotEmpty) ...[
-                  const _SectionTitle(
-                    'Tes habitudes',
-                    side: '7 derniers jours',
-                  ),
-                  for (final habit in planned)
-                    HabitRow(
-                      key: ValueKey(habit.id),
-                      day: day,
-                      habit: habit,
-                      planned: true,
-                    ),
-                ] else
-                  _NothingPlanned(empty: day.habits.isEmpty),
-                if (day.state.isComplete)
-                  _Bivouac(key: ValueKey(day.date), day: day),
-                if (others.isNotEmpty) ...[
-                  const SizedBox(height: 28),
-                  const _SectionTitle('Pas prévues aujourd’hui'),
-                  for (final habit in others)
-                    HabitRow(
-                      key: ValueKey(habit.id),
-                      day: day,
-                      habit: habit,
-                      planned: false,
-                    ),
-                ],
+                _Header(day: day, date: date),
                 const SizedBox(height: 20),
-                _AddHabit(day: day),
-                const SizedBox(height: 8),
-                _Rest(day: day),
-                if (!kReleaseMode)
-                  // Pour essayer l'appli sans attendre 4 h.
-                  TextButton(
-                    onPressed: day.skipToTomorrow,
-                    child: const Text('Test : jour suivant'),
-                  ),
+                DayStrip(
+                  first: day.date,
+                  selected: date,
+                  tasksOn: day.tasksOn,
+                  onSelect: _select,
+                ),
+                const SizedBox(height: 28),
+                ...later ? _later(date) : _today(),
               ],
             );
           },
@@ -87,14 +77,110 @@ class TodayScreen extends StatelessWidget {
       ),
     );
   }
+
+  List<Widget> _today() {
+    final day = widget.day;
+    final planned = day.planned;
+    final habits = planned.where((h) => h.onDay == null);
+    final tasks = planned.where((h) => h.onDay != null);
+    final others = day.habits.where((h) => !planned.contains(h));
+    return [
+      if (planned.isEmpty) _NothingPlanned(empty: day.habits.isEmpty),
+      if (habits.isNotEmpty) ...[
+        const _SectionTitle('Tes habitudes', side: '7 derniers jours'),
+        ..._rows(habits, planned: true),
+      ],
+      if (tasks.isNotEmpty) ...[
+        if (habits.isNotEmpty) const SizedBox(height: 28),
+        const _SectionTitle('Juste aujourd’hui'),
+        ..._rows(tasks, planned: true),
+      ],
+      if (day.state.isComplete) _Bivouac(key: ValueKey(day.date), day: day),
+      const SizedBox(height: 20),
+      _Add(onTap: () => _add(day.date)),
+      const SizedBox(height: 8),
+      _Rest(day: day),
+      if (others.isNotEmpty) ...[
+        const SizedBox(height: 20),
+        const _SectionTitle('Pas prévues aujourd’hui'),
+        ..._rows(others, planned: false),
+      ],
+      if (!kReleaseMode)
+        // Pour essayer l'appli sans attendre 4 h.
+        TextButton(
+          onPressed: day.skipToTomorrow,
+          child: const Text('Test : jour suivant'),
+        ),
+    ];
+  }
+
+  /// Un jour à venir : on prévoit, on ne coche pas encore.
+  List<Widget> _later(DateTime date) {
+    final planned = widget.day.plannedOn(date);
+    final habits = planned.where((h) => h.onDay == null);
+    final tasks = planned.where((h) => h.onDay != null);
+    return [
+      const _SectionTitle('Juste ce jour-là'),
+      if (tasks.isEmpty)
+        const Padding(
+          padding: EdgeInsets.only(top: 14),
+          child: Text(
+            'Un rendez-vous, une course, un appel ? Tu le retrouveras ici '
+            'le jour venu.',
+            style: TextStyle(
+              fontSize: 16,
+              height: 1.4,
+              color: KairnoColors.deep,
+            ),
+          ),
+        )
+      else
+        ..._rows(tasks, planned: false),
+      const SizedBox(height: 20),
+      _Add(onTap: () => _add(date)),
+      if (habits.isNotEmpty) ...[
+        const SizedBox(height: 28),
+        const _SectionTitle('Tes habitudes'),
+        ..._rows(habits, planned: false),
+      ],
+    ];
+  }
+
+  Iterable<Widget> _rows(Iterable<Habit> habits, {required bool planned}) =>
+      habits.map(
+        (habit) => HabitRow(
+          key: ValueKey(habit.id),
+          day: widget.day,
+          habit: habit,
+          planned: planned,
+        ),
+      );
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.day});
+  const _Header({required this.day, required this.date});
 
   final DayController day;
 
+  /// Aujourd'hui, ou un jour à venir.
+  final DateTime date;
+
+  bool get _later => date != day.date;
+
+  String get _date {
+    return date.difference(day.date).inDays == 1
+        ? 'Demain, ${formatDate(date, weekday: false)}'
+        : formatDate(date);
+  }
+
   String get _title {
+    if (_later) {
+      return switch (day.plannedOn(date).length) {
+        0 => 'Libre',
+        1 => '1 prévue',
+        final count => '$count prévues',
+      };
+    }
     final state = day.state;
     if (state.isResting) return 'Repos';
     if (state.done.isEmpty) return 'Libre';
@@ -115,7 +201,7 @@ class _Header extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    formatDate(day.date),
+                    _date,
                     style: const TextStyle(
                       fontSize: 15,
                       color: KairnoColors.deep,
@@ -139,8 +225,10 @@ class _Header extends StatelessWidget {
             _Altitude(meters: state.altitude),
           ],
         ),
-        const SizedBox(height: 14),
-        DaySegments(done: state.doneCount, total: state.done.length),
+        if (!_later) ...[
+          const SizedBox(height: 14),
+          DaySegments(done: state.doneCount, total: state.done.length),
+        ],
         if (day.saveFailed) ...[
           const SizedBox(height: 14),
           const Text(
@@ -300,36 +388,23 @@ class _BivouacState extends State<_Bivouac> {
   }
 }
 
-class _AddHabit extends StatelessWidget {
-  const _AddHabit({required this.day});
+class _Add extends StatelessWidget {
+  const _Add({required this.onTap});
 
-  final DayController day;
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => day.isFull
-      ? const Padding(
-          padding: EdgeInsets.symmetric(vertical: 8),
-          child: Text(
-            'Cinq habitudes, c’est le maximum. Retires-en une pour en ajouter '
-            'une autre.',
-            style: TextStyle(
-              fontSize: 15,
-              height: 1.4,
-              color: KairnoColors.deep,
-            ),
-          ),
-        )
-      : FilledButton.tonal(
-          onPressed: () => context.push('/habitude'),
-          child: const Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              KairnoIcon(KairnoIcons.plus, color: KairnoColors.snow, size: 18),
-              SizedBox(width: 12),
-              Flexible(child: Text('Ajouter une habitude')),
-            ],
-          ),
-        );
+  Widget build(BuildContext context) => FilledButton.tonal(
+    onPressed: onTap,
+    child: const Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        KairnoIcon(KairnoIcons.plus, color: KairnoColors.snow, size: 18),
+        SizedBox(width: 12),
+        Flexible(child: Text('Ajouter une tâche')),
+      ],
+    ),
+  );
 }
 
 /// Le jour de repos de la semaine.

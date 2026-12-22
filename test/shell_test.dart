@@ -68,7 +68,7 @@ void main() {
       await open(tester, tab);
       expect(tester.takeException(), isNull);
     }
-    final add = find.text('Ajouter une habitude');
+    final add = find.text('Ajouter une tâche');
     await tester.scrollUntilVisible(
       add,
       200,
@@ -78,16 +78,18 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(add);
     await tester.pumpAndSettle();
-    final count = find.text('Compter');
-    await tester.scrollUntilVisible(
-      count,
-      100,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.ensureVisible(count);
-    await tester.pumpAndSettle();
-    await tester.tap(count);
-    await tester.pumpAndSettle();
+    for (final choice in ['Régulièrement', 'Compter']) {
+      final found = find.text(choice);
+      await tester.scrollUntilVisible(
+        found,
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(found);
+      await tester.pumpAndSettle();
+      await tester.tap(found);
+      await tester.pumpAndSettle();
+    }
     expect(tester.takeException(), isNull);
   });
 }

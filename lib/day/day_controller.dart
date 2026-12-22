@@ -46,6 +46,9 @@ typedef HabitDraft = ({
   int target,
   String? unit,
   Set<int> weekdays,
+
+  /// Pour une tâche à faire une seule fois.
+  DateTime? onDay,
 });
 
 /// Applique les règles du jeu. Source de vérité : les écrans et la scène ne
@@ -103,21 +106,33 @@ class DayController extends ChangeNotifier {
 
   // ---------- Les habitudes ----------
 
-  /// Toutes les habitudes gardées, prévues aujourd'hui ou non.
+  /// L'heure du téléphone.
+  DateTime get now => _now();
+
+  /// Toutes les habitudes gardées, prévues aujourd'hui ou non. Sans les tâches
+  /// d'un seul jour.
   List<Habit> get habits => [
     for (final habit in _habits)
-      if (habit.archivedOn == null) habit,
+      if (habit.archivedOn == null && habit.onDay == null) habit,
   ];
 
-  /// Les habitudes prévues aujourd'hui, dans le même ordre que `state.done`.
-  List<Habit> get planned => [
+  /// Ce qui est prévu aujourd'hui, dans le même ordre que `state.done`.
+  List<Habit> get planned => plannedOn(date);
+
+  /// Habitudes et tâches prévues un jour donné, aujourd'hui ou plus tard.
+  List<Habit> plannedOn(DateTime date) => [
     for (final habit in _habits)
       if (isPlanned(habit, date)) habit,
   ];
 
+  int tasksOn(DateTime date) =>
+      plannedOn(date).where((h) => h.onDay != null).length;
+
   bool get isFull => habits.length >= maxHabits;
 
-  Habit? habit(int id) => habits.where((h) => h.id == id).firstOrNull;
+  /// Une habitude ou une tâche, sauf si elle a été retirée.
+  Habit? habit(int id) =>
+      _habits.where((h) => h.id == id && h.archivedOn == null).firstOrNull;
 
   int valueOf(Habit habit) => _log(habit, date)?.value ?? 0;
   bool isDone(Habit habit) => isHeld(habit, valueOf(habit));
@@ -180,13 +195,15 @@ class DayController extends ChangeNotifier {
   }
 
   Future<void> addHabit(HabitDraft draft) async {
-    if (isFull) return;
+    final onDay = draft.onDay;
+    if (onDay == null ? isFull : tasksOn(onDay) >= maxTasks) return;
     final habit = HabitsCompanion.insert(
       name: draft.name,
       type: draft.type,
       target: Value(draft.target),
       unit: Value(draft.unit),
       weekdays: Value(draft.weekdays),
+      onDay: Value(onDay),
       position: _habits.isEmpty ? 0 : _habits.last.position + 1,
       createdOn: date,
     );
@@ -205,6 +222,7 @@ class DayController extends ChangeNotifier {
       target: draft.target,
       unit: Value(draft.unit),
       weekdays: draft.weekdays,
+      onDay: Value(draft.onDay),
     );
     // Une case cochée le reste, même si l'habitude se compte désormais.
     final held = isDone(habit);
@@ -217,6 +235,14 @@ class DayController extends ChangeNotifier {
     _refresh();
   }
 
+  /// Déplace une tâche à un autre jour.
+  void moveTask(int id, DateTime onDay) {
+    _replace(
+      _habits.firstWhere((h) => h.id == id).copyWith(onDay: Value(onDay)),
+    );
+    _refresh();
+  }
+
   /// Archivée et non supprimée : le carnet reste juste.
   void archive(Habit habit) {
     _replace(habit.copyWith(archivedOn: Value(date)));
@@ -224,8 +250,8 @@ class DayController extends ChangeNotifier {
   }
 
   void restore(int id) {
-    if (isFull) return;
     final habit = _habits.firstWhere((h) => h.id == id);
+    if (habit.onDay == null && isFull) return;
     _replace(habit.copyWith(archivedOn: const Value(null)));
     _refresh();
   }
@@ -351,6 +377,7 @@ class DayController extends ChangeNotifier {
       _day = last!.status == DayStatus.refuge
           ? last
           : last.copyWith(status: DayStatus.ongoing, meters: 0);
+      _carryOver();
       _refresh();
       return;
     }
@@ -373,7 +400,19 @@ class DayController extends ChangeNotifier {
     _day = _newDay(today, last?.seed ?? _firstSeed);
     final opened = [...closed, _day];
     _save(() => _repository.saveDays(opened));
+    _carryOver();
     _refresh();
+  }
+
+  /// Une tâche pas faite n'est pas perdue : elle passe à aujourd'hui.
+  void _carryOver() {
+    for (final task in _habits) {
+      final onDay = task.onDay;
+      if (onDay == null || !onDay.isBefore(date)) continue;
+      if (task.archivedOn != null) continue;
+      if (_log(task, onDay)?.completedAt != null) continue;
+      _replace(task.copyWith(onDay: Value(date)));
+    }
   }
 
   static const _firstSeed = 23;

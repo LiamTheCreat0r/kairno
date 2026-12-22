@@ -69,6 +69,15 @@ class $HabitsTable extends Habits with TableInfo<$HabitsTable, Habit> {
         requiredDuringInsert: false,
         defaultValue: const Constant(WeekdaysConverter.everyDay),
       ).withConverter<Set<int>>($HabitsTable.$converterweekdays);
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime?, String> onDay =
+      GeneratedColumn<String>(
+        'on_day',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<DateTime?>($HabitsTable.$converteronDayn);
   static const VerificationMeta _reminderMeta = const VerificationMeta(
     'reminder',
   );
@@ -117,6 +126,7 @@ class $HabitsTable extends Habits with TableInfo<$HabitsTable, Habit> {
     target,
     unit,
     weekdays,
+    onDay,
     reminder,
     position,
     createdOn,
@@ -208,6 +218,12 @@ class $HabitsTable extends Habits with TableInfo<$HabitsTable, Habit> {
           data['${effectivePrefix}weekdays'],
         )!,
       ),
+      onDay: $HabitsTable.$converteronDayn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}on_day'],
+        ),
+      ),
       reminder: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}reminder'],
@@ -240,6 +256,10 @@ class $HabitsTable extends Habits with TableInfo<$HabitsTable, Habit> {
       const EnumNameConverter<HabitType>(HabitType.values);
   static TypeConverter<Set<int>, int> $converterweekdays =
       const WeekdaysConverter();
+  static TypeConverter<DateTime, String> $converteronDay =
+      const DateConverter();
+  static TypeConverter<DateTime?, String?> $converteronDayn =
+      NullAwareTypeConverter.wrap($converteronDay);
   static TypeConverter<DateTime, String> $convertercreatedOn =
       const DateConverter();
   static TypeConverter<DateTime, String> $converterarchivedOn =
@@ -260,6 +280,10 @@ class Habit extends DataClass implements Insertable<Habit> {
   final String? unit;
   final Set<int> weekdays;
 
+  /// Une tâche à faire une seule fois, ce jour-là : [weekdays] ne compte pas.
+  /// Null pour une habitude.
+  final DateTime? onDay;
+
   /// Heure du rappel, en minutes depuis minuit.
   final int? reminder;
 
@@ -276,6 +300,7 @@ class Habit extends DataClass implements Insertable<Habit> {
     required this.target,
     this.unit,
     required this.weekdays,
+    this.onDay,
     this.reminder,
     required this.position,
     required this.createdOn,
@@ -296,6 +321,11 @@ class Habit extends DataClass implements Insertable<Habit> {
     {
       map['weekdays'] = Variable<int>(
         $HabitsTable.$converterweekdays.toSql(weekdays),
+      );
+    }
+    if (!nullToAbsent || onDay != null) {
+      map['on_day'] = Variable<String>(
+        $HabitsTable.$converteronDayn.toSql(onDay),
       );
     }
     if (!nullToAbsent || reminder != null) {
@@ -323,6 +353,9 @@ class Habit extends DataClass implements Insertable<Habit> {
       target: Value(target),
       unit: unit == null && nullToAbsent ? const Value.absent() : Value(unit),
       weekdays: Value(weekdays),
+      onDay: onDay == null && nullToAbsent
+          ? const Value.absent()
+          : Value(onDay),
       reminder: reminder == null && nullToAbsent
           ? const Value.absent()
           : Value(reminder),
@@ -348,6 +381,7 @@ class Habit extends DataClass implements Insertable<Habit> {
       target: serializer.fromJson<int>(json['target']),
       unit: serializer.fromJson<String?>(json['unit']),
       weekdays: serializer.fromJson<Set<int>>(json['weekdays']),
+      onDay: serializer.fromJson<DateTime?>(json['onDay']),
       reminder: serializer.fromJson<int?>(json['reminder']),
       position: serializer.fromJson<int>(json['position']),
       createdOn: serializer.fromJson<DateTime>(json['createdOn']),
@@ -366,6 +400,7 @@ class Habit extends DataClass implements Insertable<Habit> {
       'target': serializer.toJson<int>(target),
       'unit': serializer.toJson<String?>(unit),
       'weekdays': serializer.toJson<Set<int>>(weekdays),
+      'onDay': serializer.toJson<DateTime?>(onDay),
       'reminder': serializer.toJson<int?>(reminder),
       'position': serializer.toJson<int>(position),
       'createdOn': serializer.toJson<DateTime>(createdOn),
@@ -380,6 +415,7 @@ class Habit extends DataClass implements Insertable<Habit> {
     int? target,
     Value<String?> unit = const Value.absent(),
     Set<int>? weekdays,
+    Value<DateTime?> onDay = const Value.absent(),
     Value<int?> reminder = const Value.absent(),
     int? position,
     DateTime? createdOn,
@@ -391,6 +427,7 @@ class Habit extends DataClass implements Insertable<Habit> {
     target: target ?? this.target,
     unit: unit.present ? unit.value : this.unit,
     weekdays: weekdays ?? this.weekdays,
+    onDay: onDay.present ? onDay.value : this.onDay,
     reminder: reminder.present ? reminder.value : this.reminder,
     position: position ?? this.position,
     createdOn: createdOn ?? this.createdOn,
@@ -404,6 +441,7 @@ class Habit extends DataClass implements Insertable<Habit> {
       target: data.target.present ? data.target.value : this.target,
       unit: data.unit.present ? data.unit.value : this.unit,
       weekdays: data.weekdays.present ? data.weekdays.value : this.weekdays,
+      onDay: data.onDay.present ? data.onDay.value : this.onDay,
       reminder: data.reminder.present ? data.reminder.value : this.reminder,
       position: data.position.present ? data.position.value : this.position,
       createdOn: data.createdOn.present ? data.createdOn.value : this.createdOn,
@@ -422,6 +460,7 @@ class Habit extends DataClass implements Insertable<Habit> {
           ..write('target: $target, ')
           ..write('unit: $unit, ')
           ..write('weekdays: $weekdays, ')
+          ..write('onDay: $onDay, ')
           ..write('reminder: $reminder, ')
           ..write('position: $position, ')
           ..write('createdOn: $createdOn, ')
@@ -438,6 +477,7 @@ class Habit extends DataClass implements Insertable<Habit> {
     target,
     unit,
     weekdays,
+    onDay,
     reminder,
     position,
     createdOn,
@@ -453,6 +493,7 @@ class Habit extends DataClass implements Insertable<Habit> {
           other.target == this.target &&
           other.unit == this.unit &&
           other.weekdays == this.weekdays &&
+          other.onDay == this.onDay &&
           other.reminder == this.reminder &&
           other.position == this.position &&
           other.createdOn == this.createdOn &&
@@ -466,6 +507,7 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
   final Value<int> target;
   final Value<String?> unit;
   final Value<Set<int>> weekdays;
+  final Value<DateTime?> onDay;
   final Value<int?> reminder;
   final Value<int> position;
   final Value<DateTime> createdOn;
@@ -477,6 +519,7 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
     this.target = const Value.absent(),
     this.unit = const Value.absent(),
     this.weekdays = const Value.absent(),
+    this.onDay = const Value.absent(),
     this.reminder = const Value.absent(),
     this.position = const Value.absent(),
     this.createdOn = const Value.absent(),
@@ -489,6 +532,7 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
     this.target = const Value.absent(),
     this.unit = const Value.absent(),
     this.weekdays = const Value.absent(),
+    this.onDay = const Value.absent(),
     this.reminder = const Value.absent(),
     required int position,
     required DateTime createdOn,
@@ -504,6 +548,7 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
     Expression<int>? target,
     Expression<String>? unit,
     Expression<int>? weekdays,
+    Expression<String>? onDay,
     Expression<int>? reminder,
     Expression<int>? position,
     Expression<String>? createdOn,
@@ -516,6 +561,7 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
       if (target != null) 'target': target,
       if (unit != null) 'unit': unit,
       if (weekdays != null) 'weekdays': weekdays,
+      if (onDay != null) 'on_day': onDay,
       if (reminder != null) 'reminder': reminder,
       if (position != null) 'position': position,
       if (createdOn != null) 'created_on': createdOn,
@@ -530,6 +576,7 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
     Value<int>? target,
     Value<String?>? unit,
     Value<Set<int>>? weekdays,
+    Value<DateTime?>? onDay,
     Value<int?>? reminder,
     Value<int>? position,
     Value<DateTime>? createdOn,
@@ -542,6 +589,7 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
       target: target ?? this.target,
       unit: unit ?? this.unit,
       weekdays: weekdays ?? this.weekdays,
+      onDay: onDay ?? this.onDay,
       reminder: reminder ?? this.reminder,
       position: position ?? this.position,
       createdOn: createdOn ?? this.createdOn,
@@ -574,6 +622,11 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
         $HabitsTable.$converterweekdays.toSql(weekdays.value),
       );
     }
+    if (onDay.present) {
+      map['on_day'] = Variable<String>(
+        $HabitsTable.$converteronDayn.toSql(onDay.value),
+      );
+    }
     if (reminder.present) {
       map['reminder'] = Variable<int>(reminder.value);
     }
@@ -602,6 +655,7 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
           ..write('target: $target, ')
           ..write('unit: $unit, ')
           ..write('weekdays: $weekdays, ')
+          ..write('onDay: $onDay, ')
           ..write('reminder: $reminder, ')
           ..write('position: $position, ')
           ..write('createdOn: $createdOn, ')
@@ -2039,6 +2093,7 @@ typedef $$HabitsTableCreateCompanionBuilder = HabitsCompanion Function({
   Value<int> target,
   Value<String?> unit,
   Value<Set<int>> weekdays,
+  Value<DateTime?> onDay,
   Value<int?> reminder,
   required int position,
   required DateTime createdOn,
@@ -2051,6 +2106,7 @@ typedef $$HabitsTableUpdateCompanionBuilder = HabitsCompanion Function({
   Value<int> target,
   Value<String?> unit,
   Value<Set<int>> weekdays,
+  Value<DateTime?> onDay,
   Value<int?> reminder,
   Value<int> position,
   Value<DateTime> createdOn,
@@ -2136,6 +2192,12 @@ class $$HabitsTableFilterComposer
   ColumnWithTypeConverterFilters<Set<int>, Set<int>, int> get weekdays =>
       $composableBuilder(
         column: $table.weekdays,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<DateTime?, DateTime, String> get onDay =>
+      $composableBuilder(
+        column: $table.onDay,
         builder: (column) => ColumnWithTypeConverterFilters(column),
       );
 
@@ -2251,6 +2313,11 @@ class $$HabitsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get onDay => $composableBuilder(
+    column: $table.onDay,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get reminder => $composableBuilder(
     column: $table.reminder,
     builder: (column) => ColumnOrderings(column),
@@ -2298,6 +2365,9 @@ class $$HabitsTableAnnotationComposer
 
   GeneratedColumnWithTypeConverter<Set<int>, int> get weekdays =>
       $composableBuilder(column: $table.weekdays, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime?, String> get onDay =>
+      $composableBuilder(column: $table.onDay, builder: (column) => column);
 
   GeneratedColumn<int> get reminder =>
       $composableBuilder(column: $table.reminder, builder: (column) => column);
@@ -2399,6 +2469,7 @@ class $$HabitsTableTableManager
                 Value<int> target = const Value.absent(),
                 Value<String?> unit = const Value.absent(),
                 Value<Set<int>> weekdays = const Value.absent(),
+                Value<DateTime?> onDay = const Value.absent(),
                 Value<int?> reminder = const Value.absent(),
                 Value<int> position = const Value.absent(),
                 Value<DateTime> createdOn = const Value.absent(),
@@ -2410,6 +2481,7 @@ class $$HabitsTableTableManager
                 target: target,
                 unit: unit,
                 weekdays: weekdays,
+                onDay: onDay,
                 reminder: reminder,
                 position: position,
                 createdOn: createdOn,
@@ -2423,6 +2495,7 @@ class $$HabitsTableTableManager
                 Value<int> target = const Value.absent(),
                 Value<String?> unit = const Value.absent(),
                 Value<Set<int>> weekdays = const Value.absent(),
+                Value<DateTime?> onDay = const Value.absent(),
                 Value<int?> reminder = const Value.absent(),
                 required int position,
                 required DateTime createdOn,
@@ -2434,6 +2507,7 @@ class $$HabitsTableTableManager
                 target: target,
                 unit: unit,
                 weekdays: weekdays,
+                onDay: onDay,
                 reminder: reminder,
                 position: position,
                 createdOn: createdOn,

@@ -6,7 +6,7 @@ enum DayMode {
   /// Le randonneur monte.
   walk,
 
-  /// Jour de repos : assis devant la tente, en plein jour.
+  /// Jour de repos : assis devant la tente.
   rest,
 
   /// Il redescend. La scène sait le montrer, mais les règles ne s'en servent

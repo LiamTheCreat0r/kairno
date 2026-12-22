@@ -19,7 +19,7 @@ class KairnoDatabase extends _$KairnoDatabase {
     : super(executor ?? driftDatabase(name: 'kairno'));
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -35,6 +35,8 @@ class KairnoDatabase extends _$KairnoDatabase {
           "UPDATE days SET status = 'halt' WHERE status = 'storm'",
         );
       }
+      // Version 3 : des tâches pour un jour précis.
+      if (from < 3) await m.addColumn(habits, habits.onDay);
     },
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
   );

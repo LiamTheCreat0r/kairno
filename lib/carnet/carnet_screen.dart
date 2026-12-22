@@ -183,7 +183,7 @@ class _DayRow extends StatelessWidget {
     final note = day.note?.trim() ?? '';
     if (note.isNotEmpty) return note;
     final held = day.meters ~/ metersPerHabit;
-    final habits = held > 1 ? 'habitudes tenues' : 'habitude tenue';
+    final habits = held > 1 ? 'tâches faites' : 'tâche faite';
     return switch (day.status) {
       DayStatus.bivouac => 'Tout est tenu.',
       DayStatus.refuge => 'Refuge, jour de repos.',

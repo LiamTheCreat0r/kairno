@@ -86,7 +86,7 @@ void main() {
     expect(days.last.date, today);
   });
 
-  test('version 2 : les tempêtes deviennent des haltes', () async {
+  test('version 1 : les tempêtes deviennent des haltes', () async {
     final raw = sqlite3.openInMemory();
     final v2 = KairnoDatabase(
       NativeDatabase.opened(raw, closeUnderlyingOnClose: false),
@@ -97,11 +97,13 @@ void main() {
       ..execute(
         "INSERT INTO days (date, status, seed) VALUES ('2026-12-21', 'storm', 1)",
       )
+      ..execute('ALTER TABLE habits DROP COLUMN on_day')
       ..execute('PRAGMA user_version = 1');
 
     final upgraded = KairnoDatabase(NativeDatabase.opened(raw));
     final day = await upgraded.select(upgraded.days).getSingle();
     expect(day.status, DayStatus.halt);
+    expect(await upgraded.select(upgraded.habits).get(), isEmpty);
     await upgraded.close();
   });
 }

@@ -68,6 +68,10 @@ class Habits extends Table {
       .map(const WeekdaysConverter())
       .withDefault(const Constant(WeekdaysConverter.everyDay))();
 
+  /// Une tâche à faire une seule fois, ce jour-là : [weekdays] ne compte pas.
+  /// Null pour une habitude.
+  TextColumn get onDay => text().map(const DateConverter()).nullable()();
+
   /// Heure du rappel, en minutes depuis minuit.
   IntColumn get reminder => integer().nullable()();
 

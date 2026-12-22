@@ -91,6 +91,9 @@ class Mountain {
   /// Vrai quand l'utilisateur a demandé moins d'animations.
   bool still = false;
 
+  /// 0 en plein jour, 1 en pleine nuit : suit l'heure du téléphone.
+  double darkness = 0;
+
   DayState? _state;
   final _chunkNodes = <Chunk, Node>{};
   final _cairns = <_Cairn>[];
@@ -117,6 +120,9 @@ class Mountain {
 
   /// 0 debout, 1 assis.
   double _sitting = 0;
+
+  /// Feu de camp, de 0 à 1.
+  double _fire = 0;
   double _night = 0, _storm = 0, _progress = 0;
   double _turn = 0, _turnGoal = 0, _windX = 0, _windY = 0;
   double _fit = 28, _pixelAngle = .001;
@@ -127,6 +133,13 @@ class Mountain {
     final s = _state!;
     if (s.isResting) return .6;
     return s.isStorm || s.done.isEmpty ? 0 : s.doneCount / s.done.length;
+  }
+
+  /// Le feu attend le bivouac, ou la nuit d'un jour de repos.
+  bool get _wantsFire {
+    final s = _state!;
+    if (!s.isComplete && !(s.isResting && _night > .5)) return false;
+    return _camp.visible && (_seatX - _x).abs() < 4;
   }
 
   // ---------- Pilotage ----------
@@ -182,7 +195,8 @@ class Mountain {
     _x = _speed = _sitting = 0;
     _arrived = false;
     _look = null;
-    _night = 0;
+    _night = darkness;
+    _fire = 0;
     _storm = state.isStorm ? 1 : 0;
     _progress = _share;
     _terrain.stream(0, all: true);
@@ -190,7 +204,7 @@ class Mountain {
       _pitchCamp(0);
       _x = _seatX;
       _sitting = 1;
-      _night = state.isComplete ? 1 : 0;
+      _fire = _wantsFire ? 1 : 0;
       _terrain.stream(_x, all: true);
     }
   }
@@ -447,7 +461,8 @@ class Mountain {
     double ease(double a, double b, double rate) =>
         still ? b : a + (b - a) * math.min(1, dt * rate);
     final state = _state!;
-    _night = ease(_night, state.isComplete && _seatX - _x < 4 ? 1 : 0, .9);
+    _night = ease(_night, darkness, .9);
+    _fire = ease(_fire, _wantsFire ? 1 : 0, .9);
     _storm = ease(_storm, state.isStorm ? 1 : 0, 1.6);
     _progress = ease(_progress, _share, .55);
     _turn = ease(_turn, _turnGoal, 5);
@@ -539,17 +554,26 @@ class Mountain {
   }
 
   void _updateLight() {
-    final n = _night, s = _storm, dim = mix(1, .8, s);
+    final n = _night, f = _fire, s = _storm, dim = mix(1, .8, s);
     final hemisphere = mix(mix(.62, .66, s), .25, n);
     _sun.intensity = mix(mix(1.02, .35, s), .34, n);
     final flicker = still
         ? 0.0
         : math.sin(_time * 11) * .1 + math.sin(_time * 17.3) * .08;
+    // Une seule lumière chaude : sa lampe quand il marche de nuit, puis le feu.
+    final lamp = Vector3(
+      _x + .5 * _face,
+      _terrain.profile(_x) + 1.7,
+      _terrain.trail(_x) + .5,
+    );
+    final hearth = _seat + Vector3(-.35, .75, 1.3);
+    final warmth =
+        f * mix(.45, 1.15, n) + f * flicker + (1 - f) * n * (1 - s) * .6;
     _material.parameters
       ..setVec3('sky_light', _rgb(0xcfe2f0) * hemisphere)
       ..setVec3('ground_light', _rgb(0x4a5a68) * hemisphere)
-      ..setVec3('fire_position', _seat + Vector3(-.35, .75, 1.3))
-      ..setVec3('fire_light', _rgb(0xff7a2a) * (n * (1.15 + flicker)))
+      ..setVec3('fire_position', lamp + (hearth - lamp) * f)
+      ..setVec3('fire_light', _rgb(0xff7a2a) * warmth)
       ..setVec3(
         'fog_color',
         Vector3(mix(.76, .1, n), mix(.81, .12, n), mix(.86, .16, n)) * dim,
@@ -560,29 +584,34 @@ class Mountain {
     for (final (i, flame) in _flames.indexed) {
       final h = still ? 1 : 1 + math.sin(_time * (9 + i * 3) + i) * .14;
       flame
-        ..visible = n > .03
+        ..visible = f > .03
         ..localTransform = place(
           -.2,
           .35 - i * .06,
           1.15,
           ry: _time * (1 + i),
-          sx: n + .01,
-          sy: h * n + .01,
-          sz: n + .01,
+          sx: f + .01,
+          sy: h * f + .01,
+          sz: f + .01,
         );
     }
 
+    // Le soleil se couche derrière les sommets, puis la lune se lève.
+    final moon = n > .5;
+    final height = moon
+        ? mix(-45, 20, smooth(.5, 1, n))
+        : mix(3, -45, smooth(0, .5, n));
     const angle = _heading + .02;
     final disc = Vector3(
       -math.sin(angle) * 330,
-      mix(3, 20, n),
+      height,
       -math.cos(angle) * 330,
     );
     _sky.parameters
       ..setVec3('disc_direction', disc.normalized())
       ..setFloat(
         'disc_edge',
-        s < .4 ? math.cos(math.atan(24 * mix(1, .42, n) / disc.length)) : 2,
+        s < .4 ? math.cos(math.atan(24 * (moon ? .42 : 1) / disc.length)) : 2,
       )
       ..setFloat('night', n)
       ..setFloat('storm', s)

@@ -6,6 +6,9 @@ const metersPerHabit = 30;
 /// Au-delà, on n'en tient plus aucune.
 const maxHabits = 5;
 
+/// Tâches ajoutées à un même jour, en plus des habitudes.
+const maxTasks = 3;
+
 /// Altitude du village, d'où part tout le monde.
 const villageAltitude = 180;
 
@@ -27,7 +30,10 @@ DateTime endOfDay(DateTime date) =>
 /// Une habitude non prévue ce jour-là ne compte pas.
 bool isPlanned(Habit habit, DateTime date) {
   final archived = habit.archivedOn;
-  return habit.weekdays.contains(date.weekday) &&
+  final onDay = habit.onDay;
+  return (onDay == null
+          ? habit.weekdays.contains(date.weekday)
+          : onDay == date) &&
       !date.isBefore(habit.createdOn) &&
       (archived == null || date.isBefore(archived));
 }

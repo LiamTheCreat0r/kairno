@@ -18,6 +18,10 @@ String formatDate(DateTime date, {bool weekday = true}) =>
     '${weekday ? '${_weekdays[date.weekday - 1]} ' : ''}'
     '${date.day == 1 ? '1er' : date.day} ${_months[date.month - 1]}';
 
+/// « mar. »
+String formatShortWeekday(DateTime date) =>
+    '${_weekdays[date.weekday - 1].substring(0, 3).toLowerCase()}.';
+
 /// « 6 h 52 », « 21 h ».
 String formatTime(DateTime time) => time.minute == 0
     ? '${time.hour}\u00A0h'

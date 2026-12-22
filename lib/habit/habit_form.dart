@@ -3,19 +3,25 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/database.dart';
 import '../day/day_controller.dart';
+import '../day/rules.dart';
 import '../theme.dart';
+import '../ui/day_strip.dart';
 import '../ui/kairno_icon.dart';
 import '../ui/stair_border.dart';
 import '../ui/stair_field.dart';
 
-/// Créer ou modifier une habitude. Un nom suffit : le reste a déjà une réponse.
+/// Créer ou modifier une habitude, ou une tâche à faire une seule fois. Un nom
+/// suffit : le reste a déjà une réponse.
 class HabitForm extends StatefulWidget {
-  const HabitForm({super.key, required this.day, this.habit});
+  const HabitForm({super.key, required this.day, this.habit, this.onDay});
 
   final DayController day;
 
   /// Null pour une nouvelle habitude.
   final Habit? habit;
+
+  /// Jour proposé pour une nouvelle tâche. Aujourd'hui par défaut.
+  final DateTime? onDay;
 
   @override
   State<HabitForm> createState() => _HabitFormState();
@@ -30,6 +36,9 @@ class _HabitFormState extends State<HabitForm> {
   late final _unit = TextEditingController(text: _habit?.unit);
   late var _counts = _counted;
   late final _weekdays = {...?_habit?.weekdays};
+
+  late var _once = _habit == null || _habit.onDay != null;
+  late var _onDay = _habit?.onDay ?? widget.onDay ?? widget.day.date;
 
   bool get _counted => _habit?.type == HabitType.count;
 
@@ -47,11 +56,37 @@ class _HabitFormState extends State<HabitForm> {
     super.dispose();
   }
 
+  /// Ce qui empêche d'ajouter, à dire en clair.
+  String? get _limit {
+    final day = widget.day;
+    if (_once) {
+      return _habit?.onDay != _onDay && day.tasksOn(_onDay) >= maxTasks
+          ? 'Trois tâches en plus des habitudes, c’est le maximum. Choisis un '
+                'autre jour.'
+          : null;
+    }
+    return _habit == null && day.isFull
+        ? 'Cinq habitudes, c’est le maximum. Retires-en une pour en ajouter '
+              'une autre.'
+        : null;
+  }
+
   /// Null tant qu'il manque quelque chose.
   HabitDraft? get _draft {
     final name = _name.text.trim();
     final target = int.tryParse(_target.text.trim()) ?? 0;
-    if (name.isEmpty || _weekdays.isEmpty || (_counts && target < 1)) {
+    if (name.isEmpty || _limit != null) return null;
+    if (_once) {
+      return (
+        name: name,
+        type: HabitType.check,
+        target: 1,
+        unit: null,
+        weekdays: {..._weekdays},
+        onDay: _onDay,
+      );
+    }
+    if (_weekdays.isEmpty || (_counts && target < 1)) {
       return null;
     }
     if (_counts) {
@@ -62,6 +97,7 @@ class _HabitFormState extends State<HabitForm> {
         target: target,
         unit: unit.isEmpty ? null : unit,
         weekdays: {..._weekdays},
+        onDay: null,
       );
     }
     // Les habitudes à minuter se cochent jusqu'à l'étape 4 : on ne perd pas
@@ -73,6 +109,7 @@ class _HabitFormState extends State<HabitForm> {
       target: keeps ? _habit!.target : 1,
       unit: null,
       weekdays: {..._weekdays},
+      onDay: null,
     );
   }
 
@@ -81,7 +118,7 @@ class _HabitFormState extends State<HabitForm> {
     habit == null
         ? widget.day.addHabit(draft)
         : widget.day.editHabit(habit, draft);
-    Navigator.of(context).pop();
+    Navigator.of(context).pop(draft.onDay);
   }
 
   @override
@@ -102,65 +139,113 @@ class _HabitFormState extends State<HabitForm> {
                       _title(context),
                       const _Label('Que veux-tu faire ?'),
                       StairField(
-                        label: 'Nom de l’habitude',
-                        hint: 'Étirements du soir',
+                        label: 'Nom',
+                        hint: _once
+                            ? 'Prendre rendez-vous'
+                            : 'Étirements du soir',
                         controller: _name,
                         onChanged: (_) => setState(() {}),
                         autofocus: _habit == null,
                         maxLength: 60,
                         action: TextInputAction.done,
                       ),
-                      const _Label('Quels jours ?'),
-                      _days(),
-                      const _Label('Comment la valider ?'),
-                      Row(
-                        spacing: 8,
-                        children: [
-                          Expanded(
-                            child: _Choice(
-                              title: 'Cocher',
-                              detail: 'fait ou pas',
-                              selected: !_counts,
-                              onTap: () => setState(() => _counts = false),
-                            ),
-                          ),
-                          Expanded(
-                            child: _Choice(
-                              title: 'Compter',
-                              detail: 'pages, verres…',
-                              selected: _counts,
-                              onTap: () => setState(() => _counts = true),
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (_counts) ...[
-                        const _Label('Combien par jour ?'),
+                      if (_habit == null) ...[
+                        const _Label('Quand ?'),
                         Row(
                           spacing: 8,
                           children: [
                             Expanded(
-                              flex: 2,
-                              child: StairField(
-                                label: 'Combien par jour',
-                                controller: _target,
-                                onChanged: (_) => setState(() {}),
-                                number: true,
-                                maxLength: 4,
+                              child: _Choice(
+                                title: 'Une fois',
+                                detail: 'un jour précis',
+                                selected: _once,
+                                onTap: () => setState(() => _once = true),
                               ),
                             ),
                             Expanded(
-                              flex: 3,
-                              child: StairField(
-                                label: 'Unité',
-                                hint: 'pages',
-                                controller: _unit,
-                                maxLength: 20,
+                              child: _Choice(
+                                title: 'Régulièrement',
+                                detail: 'une habitude',
+                                selected: !_once,
+                                onTap: () => setState(() => _once = false),
                               ),
                             ),
                           ],
                         ),
                       ],
+                      if (_once) ...[
+                        const _Label('Quel jour ?'),
+                        DayStrip(
+                          first: widget.day.date,
+                          selected: _onDay,
+                          tasksOn: widget.day.tasksOn,
+                          onSelect: (date) => setState(() => _onDay = date),
+                        ),
+                      ] else ...[
+                        const _Label('Quels jours ?'),
+                        _days(),
+                        const _Label('Comment la valider ?'),
+                        Row(
+                          spacing: 8,
+                          children: [
+                            Expanded(
+                              child: _Choice(
+                                title: 'Cocher',
+                                detail: 'fait ou pas',
+                                selected: !_counts,
+                                onTap: () => setState(() => _counts = false),
+                              ),
+                            ),
+                            Expanded(
+                              child: _Choice(
+                                title: 'Compter',
+                                detail: 'pages, verres…',
+                                selected: _counts,
+                                onTap: () => setState(() => _counts = true),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (_counts) ...[
+                          const _Label('Combien par jour ?'),
+                          Row(
+                            spacing: 8,
+                            children: [
+                              Expanded(
+                                flex: 2,
+                                child: StairField(
+                                  label: 'Combien par jour',
+                                  controller: _target,
+                                  onChanged: (_) => setState(() {}),
+                                  number: true,
+                                  maxLength: 4,
+                                ),
+                              ),
+                              Expanded(
+                                flex: 3,
+                                child: StairField(
+                                  label: 'Unité',
+                                  hint: 'pages',
+                                  controller: _unit,
+                                  maxLength: 20,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
+                      if (_limit case final limit?)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 20),
+                          child: Text(
+                            limit,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              height: 1.4,
+                              color: KairnoColors.deep,
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -195,7 +280,11 @@ class _HabitFormState extends State<HabitForm> {
         child: Semantics(
           header: true,
           child: Text(
-            _habit == null ? 'Nouvelle habitude' : 'Modifier',
+            _habit != null
+                ? 'Modifier'
+                : _once
+                ? 'Nouvelle tâche'
+                : 'Nouvelle habitude',
             textScaler: MediaQuery.textScalerOf(context)
                 .clamp(maxScaleFactor: 1.4),
             style: const TextStyle(fontFamily: altitudeFont, fontSize: 28),

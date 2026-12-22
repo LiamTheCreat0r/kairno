@@ -22,11 +22,14 @@ class HabitRow extends StatelessWidget {
   final DayController day;
   final Habit habit;
 
-  /// Prévue aujourd'hui : elle a une case.
+  /// Prévue aujourd'hui : elle a une case. Sinon, elle est seulement montrée.
   final bool planned;
 
-  String get _detail {
-    if (!planned) return formatWeekdays(habit.weekdays);
+  /// Null pour une tâche des jours à venir : la section dit déjà tout.
+  String? get _detail {
+    if (!planned) {
+      return habit.onDay == null ? formatWeekdays(habit.weekdays) : null;
+    }
     if (day.isDone(habit)) {
       final at = day.completedAt(habit);
       return at == null ? 'Fait' : 'Fait à ${formatTime(at)}';
@@ -81,19 +84,21 @@ class HabitRow extends StatelessWidget {
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
-                            const SizedBox(height: 2),
-                            Text(
-                              _detail,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                height: 1.3,
-                                color: KairnoColors.deep,
+                            if (_detail case final detail?) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                detail,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  height: 1.3,
+                                  color: KairnoColors.deep,
+                                ),
                               ),
-                            ),
+                            ],
                           ],
                         ),
                       ),
-                      if (planned && showsHistory) ...[
+                      if (planned && habit.onDay == null && showsHistory) ...[
                         const SizedBox(width: 12),
                         _LastDays(day.lastDays(habit)),
                       ],

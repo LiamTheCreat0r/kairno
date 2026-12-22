@@ -12,8 +12,9 @@ Voir `PLAN.md`. Côté scène :
 
 - Le randonneur marche en permanence sur un terrain infini. Seul le bivouac l'arrête.
 - Chaque habitude tenue : un cairn apparaît au bord du sentier, et il monte à l'écran, du bas à gauche vers le haut à droite. Décocher annule.
-- Tout est tenu : il rejoint le bivouac, la nuit tombe, il s'assoit près du feu. Le jour suivant s'enchaîne sans coupure.
-- Jour de repos : assis devant la tente, en plein jour.
+- Tout est tenu : il rejoint le bivouac et s'assoit près du feu. Le jour suivant s'enchaîne sans coupure.
+- Jour de repos : assis devant la tente.
+- Le jour et la nuit suivent l'heure du téléphone (`nightAt`), jamais les habitudes. La nuit, il marche avec une lampe.
 - La scène sait aussi montrer une tempête (`DayMode.storm`), mais les règles ne s'en servent plus : on ne redescend jamais.
 - Ton : jamais culpabilisant.
 
@@ -37,6 +38,7 @@ Rendue par `flutter_scene` (Flutter GPU). Portage en Dart du prototype Three.js 
 - `terrain.dart` : sol infini par tronçons de 6 m, sentier, bivouacs ; Dart pur, testé
 - `hiker.dart` : pas plantés, cinématique inverse des membres, écharpe, traces
 - `shapes.dart`, `math.dart` : formes à facettes, bruit reproductible, rotations ; Dart pur, testé
+- `daylight.dart` : lever et coucher selon la saison, à la latitude de la France ; Dart pur, testé
 - `mountain_view.dart` : widget, boucle à 30 images/s, rotation au doigt, mesures
 - `assets/scene/*.fmat` : matières (`mountain`, `sky`, `snow`) ; `dither.frag` : tramage. Compilés par `hook/build.dart`
 
@@ -50,8 +52,9 @@ Rendue par `flutter_scene` (Flutter GPU). Portage en Dart du prototype Three.js 
 
 - La liste passe avant la montagne : Liam trouvait l'appli trop « jeu vidéo ». Ne pas remettre de 3D dans l'accueil
 - `lib/router.dart`, `lib/shell.dart` : trois onglets (go_router), gardés en vie. La scène ne se charge qu'à la première visite de Montagne ; `TickerMode` la met en pause quand un autre onglet la cache
-- `lib/today/` : l'accueil. La case tient l'habitude (ou compte un de plus), le reste de la ligne ouvre sa feuille
-- `lib/habit/` : créer et modifier une habitude
+- `lib/today/` : l'accueil, avec les 14 prochains jours (`DayStrip`). La case tient l'habitude (ou compte un de plus), le reste de la ligne ouvre sa feuille
+- `lib/habit/` : créer et modifier une habitude ou une tâche
+- Une tâche d'un seul jour est une `Habit` avec `onDay` : `habits` ne la contient pas, `planned` oui. Pas faite, `_carryOver` la passe à aujourd'hui
 - `lib/theme.dart` : `mountainTheme` (sombre) et `paperTheme` (clair). `FilledButton` = action principale, `FilledButton.tonal` = secondaire
 - `lib/ui/` : composants communs. `StairBorder` (coins en escalier) s'emploie partout où Flutter attend une forme, d'où un `ShapeBorder` plutôt que le `CustomClipper` du plan
 - `lib/data/` : base Drift. Après un changement dans `tables.dart` : `dart run build_runner build`

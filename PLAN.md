@@ -6,11 +6,13 @@
 
 > Changé le 22 décembre, après l'essai de l'étape 2 : l'appli ressemblait trop à un jeu. La liste passe devant, la montagne au second plan, et on ne redescend plus. `AccueilListe` remplace les autres maquettes là où elles se contredisent.
 
+> Ajouté le même jour, après le premier essai de la liste : prévoir des tâches pour les jours à venir (règle 9), et la lumière de la montagne suit l'heure du téléphone (règle 10).
+
 Trois onglets, et rien de plus. L'appli s'ouvre sur le premier :
 
 | Onglet | Rôle | Maquettes |
 |---|---|---|
-| **Aujourd'hui** | Faire sa journée, gérer ses habitudes, sans 3D | `AccueilListe`, `AppHabitude` |
+| **Aujourd'hui** | Faire sa journée, préparer les suivantes, gérer ses habitudes, sans 3D | `AccueilListe`, `AppHabitude` |
 | **Montagne** | Voir sa progression | `AccueilListe`, `AppEnMarche`, `AppRefuge` |
 | **Carnet** | Voir le chemin parcouru | `AccueilListe`, `AppCarnet` |
 
@@ -26,6 +28,8 @@ Hors onglets : `AppBienvenue`, `AppPremierSac` (premier lancement), `AppWidgets`
 6. La journée se termine à 4 h du matin, pas à minuit.
 7. Trois façons de valider : cocher, minuter, compter. Une erreur se corrige jusqu'à la fin de la journée.
 8. Départ à 180 m, au village.
+9. En plus des habitudes, jusqu'à trois tâches par jour, à faire une seule fois, prévues jusqu'à deux semaines à l'avance. Elles comptent comme une habitude (+30 m). Pas faite, une tâche passe toute seule au jour suivant.
+10. Le jour et la nuit suivent l'heure du téléphone et la saison, pas l'avancée de la journée. Tout tenu en plein jour : il s'assoit au bivouac au soleil. Encore en route le soir : il marche de nuit, avec une lampe.
 
 L'historique garde le résultat de chaque jour. L'altitude se recalcule à partir de lui, elle n'est jamais une valeur isolée qu'on modifie.
 
@@ -33,7 +37,7 @@ L'historique garde le résultat de chaque jour. L'altitude se recalcule à parti
 
 ```
 Habit      id, nom, type (check | timer | count), cible, unité, jours[1..7],
-           rappel?, ordre, crééLe, archivéLe?
+           jour? (tâche d'un seul jour), rappel?, ordre, crééLe, archivéLe?
 HabitLog   habitId, date, valeur, terminéÀ?
 Day        date, statut (enCours | bivouac | halte | refuge | neutre),
            metres, mot?, raison?, seed

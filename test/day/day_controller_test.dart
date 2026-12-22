@@ -261,6 +261,7 @@ void main() {
       target: 1,
       unit: null,
       weekdays: {1, 2, 3, 4, 5, 6, 7},
+      onDay: null,
     );
 
     test('en ajouter une, jusqu’à cinq', () async {
@@ -283,6 +284,7 @@ void main() {
         target: 20,
         unit: 'pages',
         weekdays: read.weekdays,
+        onDay: null,
       ));
       day = await launch();
       expect(day.planned.last.name, 'Lire');
@@ -299,6 +301,7 @@ void main() {
         target: read.target,
         unit: read.unit,
         weekdays: {6, 7},
+        onDay: null,
       ));
       expect(day.planned, hasLength(3));
       expect(day.habits, hasLength(4));
@@ -319,6 +322,80 @@ void main() {
       day = await launch();
       expect(day.habits, hasLength(3));
       expect(day.climbed, 120);
+    });
+  });
+
+  group('les tâches d’un seul jour', () {
+    final tomorrow = DateTime.utc(2026, 12, 23);
+    HabitDraft task(DateTime onDay, [String name = 'Appeler']) => (
+      name: name,
+      type: HabitType.check,
+      target: 1,
+      unit: null,
+      weekdays: {1, 2, 3, 4, 5, 6, 7},
+      onDay: onDay,
+    );
+
+    test('prévue demain, elle compte demain et pas après', () async {
+      var day = await launch();
+      await day.addHabit(task(tomorrow));
+      expect(day.planned, hasLength(4));
+      expect(day.habits, hasLength(4));
+      expect(day.tasksOn(tomorrow), 1);
+      expect(day.plannedOn(tomorrow), hasLength(5));
+
+      now = DateTime(2026, 12, 23, 8);
+      day = await launch();
+      expect(day.planned.last.name, 'Appeler');
+      day.toggle(day.planned.last);
+      expect(day.state.altitude, 210);
+
+      now = DateTime(2026, 12, 24, 8);
+      day = await launch();
+      expect(day.planned, hasLength(4));
+      expect(day.state.altitude, 210);
+    });
+
+    test('pas faite, elle passe au jour suivant', () async {
+      var day = await launch();
+      await day.addHabit(task(day.date));
+      now = DateTime(2026, 12, 25, 8); // deux jours sans ouvrir l'appli
+      day = await launch();
+      expect(day.planned.last.onDay, DateTime.utc(2026, 12, 25));
+      expect(day.tasksOn(day.date), 1);
+      day = await launch();
+      expect(day.tasksOn(day.date), 1);
+    });
+
+    test('trois par jour, même avec cinq habitudes', () async {
+      final day = await launch();
+      await day.addHabit((
+        name: 'Étirements',
+        type: HabitType.check,
+        target: 1,
+        unit: null,
+        weekdays: {1, 2, 3, 4, 5, 6, 7},
+        onDay: null,
+      ));
+      for (var i = 0; i < 4; i++) {
+        await day.addHabit(task(tomorrow));
+      }
+      expect(day.tasksOn(tomorrow), 3);
+      expect(day.plannedOn(tomorrow), hasLength(8));
+    });
+
+    test('reporter, retirer et annuler', () async {
+      var day = await launch();
+      await day.addHabit(task(day.date));
+      final id = day.planned.last.id;
+      day.moveTask(id, tomorrow);
+      expect(day.planned, hasLength(4));
+      day.archive(day.habit(id)!);
+      expect(day.tasksOn(tomorrow), 0);
+      expect(day.habit(id), isNull);
+      day.restore(id);
+      day = await launch();
+      expect(day.tasksOn(tomorrow), 1);
     });
   });
 
