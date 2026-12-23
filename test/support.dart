@@ -6,6 +6,7 @@ import 'package:kairno/alerts/alerts.dart';
 import 'package:kairno/data/database.dart';
 import 'package:kairno/day/day_controller.dart';
 import 'package:kairno/main.dart';
+import 'package:kairno/update/updater.dart';
 
 /// Retient ce que le téléphone aurait à montrer.
 class FakeAlerts extends Alerts {
@@ -38,6 +39,7 @@ Future<void> pumpKairno(
   WidgetTester tester, {
   Size size = const Size(390, 844),
   FakeAlerts? alerts,
+  Updater? updater,
   DateTime Function()? now,
 }) async {
   tester.view.physicalSize = size * 3;
@@ -55,6 +57,7 @@ Future<void> pumpKairno(
           now ?? () => DateTime(2026, 12, 22, 9, 30),
         ),
         alertsProvider.overrideWithValue(alerts ?? FakeAlerts()),
+        updaterProvider.overrideWithValue(updater),
       ],
       child: const KairnoApp(),
     ),

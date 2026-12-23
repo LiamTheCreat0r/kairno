@@ -10,9 +10,11 @@ import 'habit/habit_form.dart';
 import 'scene/mountain_view.dart';
 import 'shell.dart';
 import 'today/today_screen.dart';
+import 'update/updater.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final alerts = ref.watch(alertsProvider);
+  final updater = ref.watch(updaterProvider);
 
   /// Un écran relié à la journée en cours.
   GoRoute screen(
@@ -36,7 +38,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       StatefulShellRoute.indexedStack(
         builder: (_, _, tabs) => KairnoShell(tabs: tabs),
         branches: [
-          tab('/', (day) => TodayScreen(day: day, alerts: alerts)),
+          tab(
+            '/',
+            (day) => TodayScreen(day: day, alerts: alerts, updater: updater),
+          ),
           tab(
             '/montagne',
             (day) => MountainScreen(

@@ -1,4 +1,6 @@
-# Compile un APK à chaque push sur main. Il se télécharge en bas de la page de l'exécution.
+# À chaque push sur main : un APK par architecture, publié dans une release. C'est là
+# que l'appli trouve ses mises à jour (lib/update/) : garder le tag « build-<numéro> »
+# et les noms « kairno-<architecture>.apk ».
 name: APK
 
 on:
@@ -6,8 +8,7 @@ on:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 # Un nouveau push remplace la compilation en cours.
 concurrency:
@@ -18,10 +19,13 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: write # publier la release
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 0 # pour les titres des commits
 
       - uses: actions/setup-java@v6
         with:
@@ -35,27 +39,36 @@ jobs:
           cache: true
 
       # Android n'installe une mise à jour que si elle est signée avec la même clé.
-      # Sans ce secret, Gradle en crée une nouvelle à chaque fois.
       - name: Reprendre la clé de signature
         env:
           KEYSTORE: ${{ secrets.ANDROID_DEBUG_KEYSTORE }}
         run: |
           if [ -z "$KEYSTORE" ]; then
-            echo "::warning::Secret ANDROID_DEBUG_KEYSTORE absent : cet APK ne pourra pas mettre à jour une appli déjà installée."
-            exit 0
+            echo "::error::Secret ANDROID_DEBUG_KEYSTORE absent : aucun téléphone n'accepterait cette mise à jour."
+            exit 1
           fi
           mkdir -p ~/.android
           printf '%s' "$KEYSTORE" | base64 --decode > ~/.android/debug.keystore
 
-      # En profile, comme sur le téléphone : la version release n'a pas encore été essayée.
-      - run: flutter build apk --profile --target-platform android-arm64
+      # En profile, comme sur le téléphone : la version release n'a pas encore été essayée,
+      # et elle ne se met pas à jour seule.
+      - run: >-
+          flutter build apk --profile --split-per-abi
+          --dart-define=KAIRNO_BUILD=${{ github.run_number }}
 
-      - name: Nommer l'APK d'après le commit
-        run: mv build/app/outputs/flutter-apk/app-profile.apk "kairno-${GITHUB_SHA::7}.apk"
+      - name: Nommer les APK
+        run: |
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            mv "build/app/outputs/flutter-apk/app-$abi-profile.apk" "kairno-$abi.apk"
+          done
 
-      - uses: actions/upload-artifact@v7
-        with:
-          path: kairno-*.apk
-          archive: false
-          if-no-files-found: error
-          retention-days: 30
+      - name: Publier la release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ github.run_number }}
+        run: |
+          last=$(git tag --list 'build-*' --sort=-version:refname | head -n 1)
+          git log --no-merges --max-count=30 --format='- %s' "${last:+$last..}HEAD" > notes.md
+          gh release create "build-$BUILD" kairno-*.apk \
+            --target "$GITHUB_SHA" --title "Kairno, version $BUILD" --notes-file notes.md --latest
