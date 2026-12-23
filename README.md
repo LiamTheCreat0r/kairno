@@ -1,88 +1,92 @@
 <div align="center">
 
-<img src="captures/icone.png" width="96" alt="Icône de Kairno : un cairn">
+<img src="captures/icone.png" width="96" alt="Kairno icon: a cairn">
 
 # Kairno
 
-**Tes habitudes te font monter une montagne.**
+**Your habits take you up a mountain.**
 
-Coche ta journée, un randonneur avance.<br>
-Un jour sans ? Il fait halte, et tu repars de là. Tu ne redescends jamais.
+Check off your day and a hiker moves forward.<br>
+Bad day? They stop for the night, and you pick up from there. You never go back down.
 
 <br>
 
-<img src="captures/aujourdhui.png" width="30%" alt="La liste du jour : deux habitudes tenues sur cinq">
+<img src="captures/aujourdhui.png" width="30%" alt="Today's list: two habits done out of five">
 &nbsp;
-<img src="captures/marche.webp" width="30%" alt="Animation : le randonneur monte le sentier, écharpe au vent">
+<img src="captures/marche.webp" width="30%" alt="Animation: the hiker climbs the trail, scarf in the wind">
 &nbsp;
-<img src="captures/carnet.png" width="30%" alt="Le carnet : 2 130 mètres gravis depuis le 2 décembre">
+<img src="captures/carnet.png" width="30%" alt="The logbook: 2,130 meters climbed since December 2">
+
+<br><br>
+
+<sub>The app is currently in French.</sub>
 
 </div>
 
 <br>
 
-## Ta journée, en une liste
+## Your day, in one list
 
-L'appli s'ouvre sur l'essentiel : ce que tu veux faire aujourd'hui, et tes sept derniers jours en un coup d'œil.
+The app opens on what matters: what you want to do today, and your last seven days at a glance.
 
-- **Coche ou compte.** Une case pour « Se lever à 7 h », un compteur pour « Lire 10 pages ».
-- **Choisis tes jours.** Chaque habitude revient quand tu le décides.
-- **Prévois la suite.** Un appel, une course ? Pose une tâche jusqu'à deux semaines à l'avance. Pas faite, elle passe toute seule au lendemain.
-- **Reste léger.** Cinq habitudes au maximum, pour les tenir vraiment.
+- **Check or count.** A checkbox for "Get up at 7", a counter for "Read 10 pages".
+- **Pick your days.** Each habit comes back when you decide.
+- **Plan ahead.** A call, an errand? Add a one-time task up to two weeks in advance. If you don't get to it, it moves to the next day by itself.
+- **Travel light.** Five habits at most, so you can actually keep them.
 
 <div align="center">
 <br>
-<img src="captures/compter.png" width="30%" alt="Compter ses pages : 4 sur 10">
+<img src="captures/compter.png" width="30%" alt="Counting pages: 4 out of 10">
 &nbsp;
-<img src="captures/demain.png" width="30%" alt="La journée de demain, avec une tâche prévue">
+<img src="captures/demain.png" width="30%" alt="Tomorrow's list, with one task planned">
 &nbsp;
-<img src="captures/habitude.png" width="30%" alt="Créer une habitude : nom, jours, façon de la valider">
+<img src="captures/habitude.png" width="30%" alt="Creating a habit: name, days, and how to complete it">
 </div>
 
 <br>
 
-## Une montagne qui vit avec toi
+## A mountain that lives with you
 
-Chaque habitude tenue, c'est 30 mètres de plus et un cairn au bord du sentier. Quand tout est tenu, le randonneur rejoint son bivouac et s'assoit près du feu.
+Every habit you keep is 30 more meters and a cairn by the trail. Once everything is done, the hiker reaches camp and sits down by the fire.
 
-La lumière suit l'heure de ton téléphone et la saison : soleil bas en journée, lampe allumée dès que la nuit tombe. Glisse le doigt pour tourner autour de lui.
+The light follows your phone's clock and the season: a low sun by day, a lamp switched on when night falls. Swipe to look around the hiker.
 
 <div align="center">
 <br>
-<img src="captures/marche-soir.png" width="30%" alt="Le randonneur marche au crépuscule">
+<img src="captures/marche-soir.png" width="30%" alt="The hiker walking at dusk">
 &nbsp;
-<img src="captures/marche-nuit.png" width="30%" alt="Le randonneur marche de nuit, avec sa lampe">
+<img src="captures/marche-nuit.png" width="30%" alt="The hiker walking at night with a lamp">
 &nbsp;
-<img src="captures/bivouac.png" width="30%" alt="Bivouac atteint : assis devant la tente, sous la lune">
+<img src="captures/bivouac.png" width="30%" alt="Camp reached: sitting by the tent under the moon">
 </div>
 
 <br>
 
-## Le droit de souffler
+## Room to breathe
 
-<img src="captures/repos.png" width="30%" align="right" alt="Jour de repos : le randonneur est assis devant sa tente">
+<img src="captures/repos.png" width="30%" align="right" alt="Rest day: the hiker sits in front of the tent">
 
-Kairno ne te fait jamais la morale.
+Kairno never guilt-trips you.
 
-- **Un jour de repos par semaine**, à prendre quand tu veux, le jour même. Le randonneur s'installe devant sa tente et l'altitude ne bouge pas.
-- **Une journée incomplète compte quand même.** Tu gardes les mètres gagnés.
-- **La journée finit à 4 h du matin**, pas à minuit. Les couche-tard ont le temps.
+- **One rest day a week**, whenever you want, even on the day itself. The hiker settles in front of the tent and your altitude stays put.
+- **An unfinished day still counts.** You keep the meters you climbed.
+- **Days end at 4 a.m.**, not midnight. Night owls have time.
 
-### Le chemin parcouru
+### The path behind you
 
-Le carnet garde chaque journée : bivouacs, repos, haltes, et le mot que tu as laissé le soir.
+The logbook keeps every day: camps, rest days, stops, and the note you left in the evening.
 
-### Tout reste sur ton téléphone
+### Everything stays on your phone
 
-Ni compte, ni serveur. Kairno marche sans connexion, même là-haut.
+No account, no server. Kairno works offline, even up there.
 
 <br clear="right">
 
-## Bientôt
+## Coming next
 
-Un minuteur et des rappels, un relief dessiné à partir de tes vraies journées, et des widgets.
+A timer and reminders, a landscape drawn from your real days, and widgets.
 
 <div align="center">
 <br>
-<sub>Fait avec Flutter. La montagne est en 3D, entièrement générée en code, sans aucun modèle importé.</sub>
+<sub>Built with Flutter. The mountain is 3D, generated entirely in code, with no imported models.</sub>
 </div>
