@@ -105,6 +105,24 @@ void main() {
     expect(find.text('Encore 90 m avant le bivouac'), findsOneWidget);
   });
 
+  testWidgets('un minuteur et un rappel dans le formulaire', (tester) async {
+    final alerts = FakeAlerts();
+    await pumpKairno(tester, alerts: alerts);
+    await tap(tester, find.text('Ajouter une tâche'));
+    await tap(tester, find.text('Régulièrement'));
+    await tester.enterText(find.byType(TextField).first, 'Méditer');
+    await tap(tester, find.text('Minuter'));
+    await tap(tester, find.bySemanticsLabel('Rappel'));
+    expect(alerts.asked, 1);
+    expect(find.text('9\u00A0h'), findsOneWidget);
+    await tap(tester, find.text('9\u00A0h'));
+    expect(find.text('Me le rappeler à'), findsOneWidget);
+    await tap(tester, find.text('Choisir'));
+    await tap(tester, find.widgetWithText(FilledButton, 'Ajouter'));
+    expect(alerts.planned, hasLength(13)); // 9 h est passé aujourd'hui
+    expect(box('Lancer : Méditer'), findsOneWidget);
+  });
+
   testWidgets('prévoir une tâche, la reporter, la retrouver', (tester) async {
     await pumpKairno(tester);
     await tap(tester, find.bySemanticsLabel('Mercredi 23 décembre'));

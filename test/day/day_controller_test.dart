@@ -262,6 +262,7 @@ void main() {
       unit: null,
       weekdays: {1, 2, 3, 4, 5, 6, 7},
       onDay: null,
+      reminder: null,
     );
 
     test('en ajouter une, jusqu’à cinq', () async {
@@ -285,6 +286,7 @@ void main() {
         unit: 'pages',
         weekdays: read.weekdays,
         onDay: null,
+        reminder: null,
       ));
       day = await launch();
       expect(day.planned.last.name, 'Lire');
@@ -302,6 +304,7 @@ void main() {
         unit: read.unit,
         weekdays: {6, 7},
         onDay: null,
+        reminder: null,
       ));
       expect(day.planned, hasLength(3));
       expect(day.habits, hasLength(4));
@@ -334,6 +337,7 @@ void main() {
       unit: null,
       weekdays: {1, 2, 3, 4, 5, 6, 7},
       onDay: onDay,
+      reminder: null,
     );
 
     test('prévue demain, elle compte demain et pas après', () async {
@@ -376,6 +380,7 @@ void main() {
         unit: null,
         weekdays: {1, 2, 3, 4, 5, 6, 7},
         onDay: null,
+        reminder: null,
       ));
       for (var i = 0; i < 4; i++) {
         await day.addHabit(task(tomorrow));
@@ -494,6 +499,7 @@ void main() {
         unit: null,
         weekdays: {1, 2, 3, 4, 5, 6, 7},
         onDay: null,
+        reminder: null,
       ));
       day.startTimer(day.planned[2]);
       day.startTimer(day.planned.last);

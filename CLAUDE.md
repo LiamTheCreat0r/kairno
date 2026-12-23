@@ -4,7 +4,7 @@ Appli mobile (Flutter) de suivi d'habitudes, ludique et contemplative. Un randon
 
 **`PLAN.md` fait foi** pour les règles, les données et les étapes ; les écrans visés sont dans `maquettes/`.
 
-État : étapes 1 à 3 du plan faites, réorganisées autour d'un accueil en liste (`maquettes/AccueilListe.png`), avec le jour de repos et un premier carnet. Le minuteur est là (4). Pas encore : rappels (4), relief dessiné à partir des vraies journées (6), premier lancement (7). La scène 3D est native (`flutter_scene`). Le prototype web `kairno_3d.html` reste comme référence, ne pas le modifier. Le nom « Kairno » est provisoire (applis proches : Kairn, KAIRO, Kairo ; vérification INPI à faire).
+État : étapes 1 à 3 du plan faites, réorganisées autour d'un accueil en liste (`maquettes/AccueilListe.png`), avec le jour de repos et un premier carnet. Le minuteur et les rappels sont là (4). Pas encore : relief dessiné à partir des vraies journées (6), premier lancement (7). La scène 3D est native (`flutter_scene`). Le prototype web `kairno_3d.html` reste comme référence, ne pas le modifier. Le nom « Kairno » est provisoire (applis proches : Kairn, KAIRO, Kairo ; vérification INPI à faire).
 
 ## Règles du jeu
 

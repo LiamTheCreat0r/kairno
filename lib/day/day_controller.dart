@@ -52,6 +52,9 @@ typedef HabitDraft = ({
 
   /// Pour une tâche à faire une seule fois.
   DateTime? onDay,
+
+  /// En minutes depuis minuit.
+  int? reminder,
 });
 
 /// Applique les règles du jeu. Source de vérité : les écrans et la scène ne
@@ -214,6 +217,7 @@ class DayController extends ChangeNotifier {
       unit: Value(draft.unit),
       weekdays: Value(draft.weekdays),
       onDay: Value(onDay),
+      reminder: Value(draft.reminder),
       position: _habits.isEmpty ? 0 : _habits.last.position + 1,
       createdOn: date,
     );
@@ -233,6 +237,7 @@ class DayController extends ChangeNotifier {
       unit: Value(draft.unit),
       weekdays: draft.weekdays,
       onDay: Value(draft.onDay),
+      reminder: Value(draft.reminder),
     );
     // Une case cochée le reste, même si l'habitude se compte désormais.
     final held = isDone(habit);

@@ -23,5 +23,6 @@ void main() {
     expect(formatTime(DateTime(2026, 1, 1, 21)), '21\u00A0h');
     expect(formatWeekdays({1, 2, 3, 4, 5, 6, 7}), 'Tous les jours');
     expect(formatWeekdays({4, 1}), 'Lundi, jeudi');
+    expect(formatMinutes(22 * 60), '22\u00A0h');
   });
 }

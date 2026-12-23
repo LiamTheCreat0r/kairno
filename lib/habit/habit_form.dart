@@ -1,21 +1,31 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../alerts/alerts.dart';
 import '../data/database.dart';
 import '../day/day_controller.dart';
+import '../day/french.dart';
 import '../day/rules.dart';
 import '../theme.dart';
 import '../ui/day_strip.dart';
 import '../ui/kairno_icon.dart';
 import '../ui/stair_border.dart';
 import '../ui/stair_field.dart';
+import '../ui/stair_switch.dart';
 
 /// Créer ou modifier une habitude, ou une tâche à faire une seule fois. Un nom
 /// suffit : le reste a déjà une réponse.
 class HabitForm extends StatefulWidget {
-  const HabitForm({super.key, required this.day, this.habit, this.onDay});
+  const HabitForm({
+    super.key,
+    required this.day,
+    required this.alerts,
+    this.habit,
+    this.onDay,
+  });
 
   final DayController day;
+  final Alerts alerts;
 
   /// Null pour une nouvelle habitude.
   final Habit? habit;
@@ -39,6 +49,9 @@ class _HabitFormState extends State<HabitForm> {
 
   late var _once = _habit == null || _habit.onDay != null;
   late var _onDay = _habit?.onDay ?? widget.onDay ?? widget.day.date;
+
+  late var _reminds = _habit?.reminder != null;
+  late var _reminder = _habit?.reminder ?? 9 * 60;
 
   @override
   void initState() {
@@ -82,6 +95,7 @@ class _HabitFormState extends State<HabitForm> {
         unit: null,
         weekdays: {..._weekdays},
         onDay: _onDay,
+        reminder: _reminds ? _reminder : null,
       );
     }
     final checked = _type == HabitType.check;
@@ -94,7 +108,31 @@ class _HabitFormState extends State<HabitForm> {
       unit: _type == HabitType.count && unit.isNotEmpty ? unit : null,
       weekdays: {..._weekdays},
       onDay: null,
+      reminder: _reminds ? _reminder : null,
     );
+  }
+
+  /// L'autorisation se demande quand elle sert, pas au premier lancement.
+  Future<void> _toggleReminder(bool on) async {
+    setState(() => _reminds = on);
+    if (on) await widget.alerts.ask();
+  }
+
+  Future<void> _pickTime() async {
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: _reminder ~/ 60, minute: _reminder % 60),
+      initialEntryMode: TimePickerEntryMode.dialOnly,
+      helpText: 'Me le rappeler à',
+      cancelText: 'Annuler',
+      confirmText: 'Choisir',
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+        child: Theme(data: paperTheme, child: child!),
+      ),
+    );
+    if (time == null || !mounted) return;
+    setState(() => _reminder = time.hour * 60 + time.minute);
   }
 
   void _save(HabitDraft draft) {
@@ -239,6 +277,8 @@ class _HabitFormState extends State<HabitForm> {
                           ),
                         ],
                       ],
+                      const _Label('Un rappel ?'),
+                      _reminderRow(),
                       if (_limit case final limit?)
                         Padding(
                           padding: const EdgeInsets.only(top: 20),
@@ -296,6 +336,55 @@ class _HabitFormState extends State<HabitForm> {
           ),
         ),
       ),
+    ],
+  );
+
+  Widget _reminderRow() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Row(
+        children: [
+          Expanded(
+            child: _reminds
+                ? Semantics(
+                    button: true,
+                    label: 'Heure du rappel',
+                    child: InkWell(
+                      onTap: _pickTime,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Text(
+                          formatMinutes(_reminder),
+                          style: const TextStyle(
+                            fontFamily: altitudeFont,
+                            fontSize: 30,
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
+                : const Text('Pas de rappel', style: TextStyle(fontSize: 17)),
+          ),
+          StairSwitch(
+            label: 'Rappel',
+            value: _reminds,
+            onChanged: _toggleReminder,
+          ),
+        ],
+      ),
+      if (_reminds)
+        ValueListenableBuilder(
+          valueListenable: widget.alerts.allowed,
+          builder: (context, allowed, _) => allowed
+              ? const SizedBox.shrink()
+              : TextButton(
+                  onPressed: widget.alerts.openSettings,
+                  child: const Text(
+                    'Les notifications de Kairno sont coupées. Touche ici pour '
+                    'les autoriser.',
+                  ),
+                ),
+        ),
     ],
   );
 

@@ -61,6 +61,26 @@ ThemeData _theme(ColorScheme colors) => ThemeData(
     thickness: 2,
     space: 2,
   ),
+  timePickerTheme: TimePickerThemeData(
+    backgroundColor: colors.surface,
+    shape: const StairBorder(),
+    hourMinuteShape: const StairBorder.small(),
+    hourMinuteColor: WidgetStateColor.resolveWith(
+      (states) => states.contains(WidgetState.selected)
+          ? colors.secondaryContainer
+          : colors.outlineVariant,
+    ),
+    hourMinuteTextColor: WidgetStateColor.resolveWith(
+      (states) => states.contains(WidgetState.selected)
+          ? colors.onSecondaryContainer
+          : colors.onSurface,
+    ),
+    hourMinuteTextStyle: const TextStyle(
+      fontFamily: altitudeFont,
+      fontSize: 48,
+    ),
+    dialBackgroundColor: colors.outlineVariant,
+  ),
   filledButtonTheme: FilledButtonThemeData(
     style: FilledButton.styleFrom(
       minimumSize: const Size(64, 58),

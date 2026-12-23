@@ -78,6 +78,7 @@ class _HabitSheet extends StatelessWidget {
     final when = onDay == null
         ? formatWeekdays(habit.weekdays)
         : formatDate(onDay);
+    final reminder = habit.reminder;
     final walks =
         habit.type == HabitType.timer &&
         isPlanned(habit, day.date) &&
@@ -100,7 +101,9 @@ class _HabitSheet extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              when,
+              reminder == null
+                  ? when
+                  : '$when, rappel à ${formatMinutes(reminder)}',
               style: const TextStyle(fontSize: 15, color: KairnoColors.deep),
             ),
             if (counts) ...[

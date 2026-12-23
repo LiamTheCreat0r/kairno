@@ -33,15 +33,18 @@ class HabitRow extends StatelessWidget {
 
   /// Null pour une tâche des jours à venir : la section dit déjà tout.
   String? get _detail {
+    final reminder = habit.reminder == null
+        ? null
+        : 'Rappel à ${formatMinutes(habit.reminder!)}';
     if (!planned) {
-      return habit.onDay == null ? formatWeekdays(habit.weekdays) : null;
+      return habit.onDay == null ? formatWeekdays(habit.weekdays) : reminder;
     }
     if (day.isDone(habit)) {
       final at = day.completedAt(habit);
       return at == null ? 'Fait' : 'Fait à ${formatTime(at)}';
     }
     if (day.isResting) return 'Au repos';
-    if (habit.type != HabitType.count) return 'À faire';
+    if (habit.type != HabitType.count) return reminder ?? 'À faire';
     return '${day.valueOf(habit)} sur ${habit.target}';
   }
 

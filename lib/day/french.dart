@@ -27,6 +27,9 @@ String formatTime(DateTime time) => time.minute == 0
     ? '${time.hour}\u00A0h'
     : '${time.hour}\u00A0h\u00A0${time.minute.toString().padLeft(2, '0')}';
 
+/// Des minutes depuis minuit : « 22 h ».
+String formatMinutes(int minutes) => formatTime(DateTime(1, 1, 1, 0, minutes));
+
 /// « 12:48 », « 1:05:00 ». Arrondi à la seconde du dessus : un minuteur de
 /// 20 minutes commence à 20:00.
 String formatCountdown(Duration left) {
