@@ -83,6 +83,7 @@ Icône de l'appli : `dart run tool/icon.dart` redessine le cairn de la scène et
 
 ## GitHub
 
+- `main` est protégée : tout passe par une pull request, et le contrôle « Tests » (`flutter analyze` puis `flutter test`, `.github/workflows/tests.yml`) doit réussir avant la fusion. Ne pas renommer ce contrôle.
 - Chaque push sur `main` publie une release `build-<numéro>` avec un APK par architecture (`.github/workflows/apk.yml`). L'appli installée s'en sert : ne pas changer le tag, les noms des fichiers ni la clé de signature (secret `ANDROID_DEBUG_KEYSTORE`). Le `versionCode` reste 1 pour tous, sinon Android refuserait ensuite un APK compilé sur le Mac.
 - Google Play interdit à une appli qu'il distribue de se mettre à jour sans lui. `REQUEST_INSTALL_PACKAGES` reste donc dans le manifeste `profile`, jamais dans `main` : une version release, future version Play, ne se met pas à jour seule.
 - Ne jamais créditer Claude : ni auteur, ni `Co-Authored-By`, ni lien de session dans les commits, ni mention « Generated with » dans les pull requests. L'auteur des commits est Liam.

@@ -1,0 +1,34 @@
+# Vérifie le code avant chaque fusion. La protection de main exige le contrôle « Tests » :
+# ne pas le renommer, ni le limiter à certains fichiers, sinon les PR resteraient bloquées.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main] # garde un cache dont les PR se servent
+
+permissions:
+  contents: read
+
+# Un nouveau push remplace la vérification en cours.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: 3.50.1
+          cache: true
+
+      - run: flutter analyze
+      - run: flutter test
