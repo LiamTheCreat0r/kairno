@@ -69,6 +69,8 @@ Rendue par `flutter_scene` (Flutter GPU). Portage en Dart du prototype Three.js 
 
 Tester sur un téléphone : `flutter run --profile`. « Test : jour suivant » passe au lendemain sans attendre 4 h. Le coin de la scène affiche les images/s de l'appli (60 quand l'altitude défile), puis les temps de calcul et de dessin. Les deux sont absents en release.
 
+Icône de l'appli : `dart run tool/icon.dart` redessine le cairn de la scène et réécrit toutes les tailles Android et iPhone. Ne pas retoucher les images à la main.
+
 ## Contraintes
 
 - Batterie : viser 30 images/s, mettre en pause en arrière-plan ou quand la scène est masquée.
