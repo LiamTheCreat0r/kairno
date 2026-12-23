@@ -14,6 +14,19 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// Fait défiler jusqu'à [target], puis le touche.
+  Future<void> reach(WidgetTester tester, Finder target) async {
+    await tester.scrollUntilVisible(
+      target,
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(target);
+    await tester.pumpAndSettle();
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+  }
+
   bool running(WidgetTester tester) =>
       TickerMode.valuesOf(tester.element(scene)).enabled;
 
@@ -63,32 +76,23 @@ void main() {
   testWidgets('petit écran et texte doublé : rien ne déborde', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await pumpKairno(tester, size: const Size(320, 568));
+    final alerts = FakeAlerts();
+    await pumpKairno(tester, size: const Size(320, 568), alerts: alerts);
     for (final tab in ['Carnet', 'Montagne', 'Aujourd’hui']) {
       await open(tester, tab);
       expect(tester.takeException(), isNull);
     }
+    // Le minuteur, avec ses boutons et son message le plus long.
+    alerts.allowed.value = false;
+    final walk = find.bySemanticsLabel('Lancer : Marcher 20 minutes');
+    await reach(tester, walk);
+    expect(find.text('20:00'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await open(tester, 'Aujourd’hui');
     final add = find.text('Ajouter une tâche');
-    await tester.scrollUntilVisible(
-      add,
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.ensureVisible(add);
-    await tester.pumpAndSettle();
-    await tester.tap(add);
-    await tester.pumpAndSettle();
-    for (final choice in ['Régulièrement', 'Compter']) {
-      final found = find.text(choice);
-      await tester.scrollUntilVisible(
-        found,
-        100,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.ensureVisible(found);
-      await tester.pumpAndSettle();
-      await tester.tap(found);
-      await tester.pumpAndSettle();
+    await reach(tester, add);
+    for (final choice in ['Régulièrement', 'Minuter', 'Compter']) {
+      await reach(tester, find.text(choice));
     }
     expect(tester.takeException(), isNull);
   });

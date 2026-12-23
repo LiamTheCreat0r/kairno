@@ -26,7 +26,8 @@ void main() {
     expect(find.text('210 m'), findsOneWidget);
     expect(find.text('Fait à 9\u00A0h\u00A030'), findsOneWidget);
     await tap(tester, box('Une heure sans téléphone'));
-    await tap(tester, box('Marcher 20 minutes'));
+    await tap(tester, find.text('Marcher 20 minutes'));
+    await tap(tester, find.text('C’est déjà fait'));
     for (var i = 0; i < 10; i++) {
       await tap(tester, box('Ajouter un : Lire 10 pages'));
     }
@@ -70,6 +71,56 @@ void main() {
     expect(find.textContaining('c’est le maximum'), findsNothing);
     await tap(tester, find.text('Régulièrement'));
     expect(find.textContaining('c’est le maximum'), findsOneWidget);
+  });
+
+  testWidgets('marcher avec le minuteur, puis terminer', (tester) async {
+    var now = DateTime(2026, 12, 22, 9, 30);
+    final alerts = FakeAlerts();
+    await pumpKairno(tester, alerts: alerts, now: () => now);
+    await tap(tester, box('Lancer : Marcher 20 minutes'));
+    expect(find.text('20:00'), findsOneWidget);
+    expect(alerts.asked, 1);
+    expect(alerts.planned, hasLength(1));
+
+    now = now.add(const Duration(minutes: 7, seconds: 12));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('12:48'), findsOneWidget);
+    await tap(tester, find.text('Pause'));
+    await tap(tester, find.text('Aujourd’hui'));
+    expect(find.text('En pause, encore 12:48'), findsOneWidget);
+    await tap(tester, box('Voir le minuteur : Marcher 20 minutes'));
+    await tap(tester, find.text('Reprendre'));
+    await tap(tester, find.text('Terminer'));
+    expect(find.text('Encore 90 m avant le bivouac'), findsOneWidget);
+    expect(alerts.planned, isEmpty);
+  });
+
+  testWidgets('le minuteur va au bout tout seul', (tester) async {
+    var now = DateTime(2026, 12, 22, 9, 30);
+    await pumpKairno(tester, now: () => now);
+    await tap(tester, box('Lancer : Marcher 20 minutes'));
+    now = now.add(const Duration(minutes: 20));
+    await tester.pump(const Duration(minutes: 20));
+    await tester.pumpAndSettle();
+    expect(find.text('Encore 90 m avant le bivouac'), findsOneWidget);
+  });
+
+  testWidgets('un minuteur et un rappel dans le formulaire', (tester) async {
+    final alerts = FakeAlerts();
+    await pumpKairno(tester, alerts: alerts);
+    await tap(tester, find.text('Ajouter une tâche'));
+    await tap(tester, find.text('Régulièrement'));
+    await tester.enterText(find.byType(TextField).first, 'Méditer');
+    await tap(tester, find.text('Minuter'));
+    await tap(tester, find.bySemanticsLabel('Rappel'));
+    expect(alerts.asked, 1);
+    expect(find.text('9\u00A0h'), findsOneWidget);
+    await tap(tester, find.text('9\u00A0h'));
+    expect(find.text('Me le rappeler à'), findsOneWidget);
+    await tap(tester, find.text('Choisir'));
+    await tap(tester, find.widgetWithText(FilledButton, 'Ajouter'));
+    expect(alerts.planned, hasLength(13)); // 9 h est passé aujourd'hui
+    expect(box('Lancer : Méditer'), findsOneWidget);
   });
 
   testWidgets('prévoir une tâche, la reporter, la retrouver', (tester) async {

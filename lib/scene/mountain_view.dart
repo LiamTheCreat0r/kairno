@@ -57,6 +57,7 @@ class _MountainViewState extends State<MountainView> {
       mountain
         ..onArrived = widget.day.campReached
         ..darkness = nightAt(widget.day.now)
+        ..centered = widget.day.walking != null
         ..still = MediaQuery.disableAnimationsOf(context)
         ..show(widget.day.state);
       widget.day.addListener(_show);
@@ -107,6 +108,7 @@ class _MountainViewState extends State<MountainView> {
     final darkness = nightAt(widget.day.now);
     _mountain!
       ..darkness = darkness
+      ..centered = widget.day.walking != null
       ..update(dt.clamp(0, .05));
     if (darkness > .5 != _dark) setState(() => _dark = darkness > .5);
     _repaint.now();

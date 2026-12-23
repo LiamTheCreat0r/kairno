@@ -94,6 +94,9 @@ class Mountain {
   /// 0 en plein jour, 1 en pleine nuit : suit l'heure du téléphone.
   double darkness = 0;
 
+  /// Un minuteur tourne : le randonneur reste au milieu de l'image.
+  bool centered = false;
+
   DayState? _state;
   final _chunkNodes = <Chunk, Node>{};
   final _cairns = <_Cairn>[];
@@ -132,6 +135,7 @@ class Mountain {
   double get _share {
     final s = _state!;
     if (s.isResting) return .6;
+    if (centered) return .5;
     return s.isStorm || s.done.isEmpty ? 0 : s.doneCount / s.done.length;
   }
 

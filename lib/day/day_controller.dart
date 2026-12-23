@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../alerts/alerts.dart';
 import '../data/database.dart';
 import 'day_repository.dart';
 import 'day_state.dart';
@@ -22,8 +23,10 @@ final dayLoaderProvider = FutureProvider<DayController>(
     );
     // En arrière-plan, le téléphone peut dormir au passage de 4 h.
     final lifecycle = AppLifecycleListener(onResume: day.catchUp);
+    final alerts = AlertSync(day, ref.watch(alertsProvider));
     ref.onDispose(() {
       lifecycle.dispose();
+      alerts.dispose();
       day.dispose();
     });
     return day;
@@ -49,6 +52,9 @@ typedef HabitDraft = ({
 
   /// Pour une tâche à faire une seule fois.
   DateTime? onDay,
+
+  /// En minutes depuis minuit.
+  int? reminder,
 });
 
 /// Applique les règles du jeu. Source de vérité : les écrans et la scène ne
@@ -76,6 +82,9 @@ class DayController extends ChangeNotifier {
   /// Les relevés de chaque journée, par habitude.
   Map<DateTime, Map<int, HabitLog>> _logs = {};
 
+  /// Les minuteurs lancés, par habitude. Un seul marche à la fois.
+  Map<int, TimerRun> _timers = {};
+
   /// Les journées terminées, de la plus ancienne à la plus récente.
   List<Day> _past = const [];
   late Day _day;
@@ -89,7 +98,7 @@ class DayController extends ChangeNotifier {
   bool _saveFailed = false;
   bool _reloading = false;
   bool _disposed = false;
-  Timer? _dayEnd;
+  Timer? _dayEnd, _timerEnd;
   Future<void> _writes = Future.value();
 
   /// Ce que la scène affiche.
@@ -180,17 +189,21 @@ class DayController extends ChangeNotifier {
     if (isResting || value == before) return;
     _before[habit.id] = before;
     _setLog(habit, value);
+    if (isHeld(habit, value)) _dropTimer(habit.id);
     _refresh();
   }
 
-  void _setLog(Habit habit, int value) {
-    final log = HabitLog(
+  void _setLog(Habit habit, int value) => _saveLog(
+    HabitLog(
       habitId: habit.id,
       date: date,
       value: value,
       completedAt: isHeld(habit, value) ? completedAt(habit) ?? _now() : null,
-    );
-    (_logs[date] ??= {})[habit.id] = log;
+    ),
+  );
+
+  void _saveLog(HabitLog log) {
+    (_logs[log.date] ??= {})[log.habitId] = log;
     _save(() => _repository.saveLog(log));
   }
 
@@ -204,6 +217,7 @@ class DayController extends ChangeNotifier {
       unit: Value(draft.unit),
       weekdays: Value(draft.weekdays),
       onDay: Value(onDay),
+      reminder: Value(draft.reminder),
       position: _habits.isEmpty ? 0 : _habits.last.position + 1,
       createdOn: date,
     );
@@ -223,6 +237,7 @@ class DayController extends ChangeNotifier {
       unit: Value(draft.unit),
       weekdays: draft.weekdays,
       onDay: Value(draft.onDay),
+      reminder: Value(draft.reminder),
     );
     // Une case cochée le reste, même si l'habitude se compte désormais.
     final held = isDone(habit);
@@ -232,6 +247,8 @@ class DayController extends ChangeNotifier {
       _setLog(edited, value.clamp(0, edited.target));
     }
     _before.remove(habit.id);
+    if (edited.type != HabitType.timer) _dropTimer(habit.id);
+    _settleTimers();
     _refresh();
   }
 
@@ -245,6 +262,7 @@ class DayController extends ChangeNotifier {
 
   /// Archivée et non supprimée : le carnet reste juste.
   void archive(Habit habit) {
+    _dropTimer(habit.id);
     _replace(habit.copyWith(archivedOn: Value(date)));
     _refresh();
   }
@@ -261,6 +279,114 @@ class DayController extends ChangeNotifier {
     _save(() => _repository.saveHabit(habit));
   }
 
+  // ---------- Le minuteur ----------
+
+  /// L'habitude minutée en ce moment, en marche ou en pause.
+  Habit? get walking {
+    final run =
+        _timers.values.where((t) => t.pausedAt == null).firstOrNull ??
+        _timers.values.lastOrNull;
+    return run == null ? null : habit(run.habitId);
+  }
+
+  bool hasTimer(Habit habit) => _timers.containsKey(habit.id);
+  bool isRunning(Habit habit) => timerEndOf(habit) != null;
+
+  /// L'instant où il sonne, ou null s'il ne tourne pas.
+  DateTime? timerEndOf(Habit habit) {
+    final run = _timers[habit.id];
+    return run == null ? null : timerEnd(run, habit);
+  }
+
+  Duration timeLeft(Habit habit) {
+    final run = _timers[habit.id];
+    final whole = Duration(minutes: habit.target);
+    if (run == null) return whole;
+    final left = whole - elapsed(run, _now());
+    return left.isNegative ? Duration.zero : left;
+  }
+
+  /// Lance le minuteur, ou le reprend. Un autre qui tournait passe en pause.
+  void startTimer(Habit habit) {
+    if (habit.type != HabitType.timer || isResting || isDone(habit)) return;
+    if (isRunning(habit)) return;
+    for (final other in _timers.values.toList()) {
+      if (other.pausedAt == null) _pause(other);
+    }
+    final run = _timers[habit.id];
+    final now = _now();
+    _setTimer(
+      run == null
+          ? TimerRun(habitId: habit.id, startedAt: now, pausedSeconds: 0)
+          : run.copyWith(
+              pausedSeconds:
+                  run.pausedSeconds + now.difference(run.pausedAt!).inSeconds,
+              pausedAt: const Value(null),
+            ),
+    );
+    _refresh();
+  }
+
+  void pauseTimer(Habit habit) {
+    final run = _timers[habit.id];
+    if (run == null || run.pausedAt != null) return;
+    _pause(run);
+    _refresh();
+  }
+
+  /// Oublie le minuteur, sans rien valider.
+  void stopTimer(Habit habit) {
+    _dropTimer(habit.id);
+    _refresh();
+  }
+
+  void _pause(TimerRun run) => _setTimer(run.copyWith(pausedAt: Value(_now())));
+
+  void _setTimer(TimerRun run) {
+    _timers[run.habitId] = run;
+    _save(() => _repository.saveTimer(run));
+  }
+
+  void _dropTimer(int habitId) {
+    if (_timers.remove(habitId) == null) return;
+    _save(() => _repository.deleteTimer(habitId));
+  }
+
+  /// Valide ceux qui sont arrivés au bout, même pendant que l'appli dormait.
+  /// Ils comptent pour la journée où ils ont sonné, entre [from] et [to].
+  void _settleTimers({DateTime? from, DateTime? to}) {
+    for (final run in _timers.values.toList()) {
+      final habit = this.habit(run.habitId);
+      final end = habit == null ? null : timerEnd(run, habit);
+      if (habit == null || end == null || end.isAfter(_now())) continue;
+      _dropTimer(habit.id);
+      var on = logicalDate(end);
+      final first = from ?? date, last = to ?? date;
+      if (on.isBefore(first)) on = first;
+      if (on.isAfter(last)) on = last;
+      _saveLog(
+        HabitLog(
+          habitId: habit.id,
+          date: on,
+          value: habit.target,
+          completedAt: end,
+        ),
+      );
+    }
+  }
+
+  void _watchTimers() {
+    _timerEnd?.cancel();
+    final habit = walking;
+    final end = habit == null ? null : timerEndOf(habit);
+    if (end == null) return;
+    final wait = end.difference(_now());
+    _timerEnd = Timer(wait.isNegative ? Duration.zero : wait, () {
+      _settleTimers();
+      _refresh();
+    });
+  }
+
   // ---------- La journée ----------
 
   void write(String note) =>
@@ -275,6 +401,7 @@ class DayController extends ChangeNotifier {
   /// Un jour de repos : rien à faire, rien à perdre.
   void rest() {
     if (isResting || !hasRest || _state.isComplete) return;
+    _timers.keys.toList().forEach(_dropTimer);
     _setDay(
       _day.copyWith(
         status: DayStatus.refuge,
@@ -331,7 +458,8 @@ class DayController extends ChangeNotifier {
     if (logicalDate(_now()).isAfter(date)) {
       await _reload();
     } else {
-      _watchDayEnd();
+      _settleTimers();
+      _refresh();
     }
   }
 
@@ -365,9 +493,11 @@ class DayController extends ChangeNotifier {
     for (final log in journal.logs) {
       (_logs[log.date] ??= {})[log.habitId] = log;
     }
+    _timers = {for (final run in journal.timers) run.habitId: run};
     final last = journal.days.lastOrNull;
     // Un voyage vers l'ouest ne fait pas revenir à la veille.
     if (last != null && last.date.isAfter(today)) today = last.date;
+    if (last != null) _settleTimers(from: last.date, to: today);
     _before.clear();
     _campReached = false;
 
@@ -398,6 +528,14 @@ class DayController extends ChangeNotifier {
       ...closed,
     ];
     _day = _newDay(today, last?.seed ?? _firstSeed);
+    // Une pause ne dure pas jusqu'au lendemain ; une marche en cours, si.
+    for (final run in _timers.values.toList()) {
+      final habit = this.habit(run.habitId);
+      if (run.pausedAt == null && habit != null && isPlanned(habit, today)) {
+        continue;
+      }
+      _dropTimer(run.habitId);
+    }
     final opened = [...closed, _day];
     _save(() => _repository.saveDays(opened));
     _carryOver();
@@ -448,6 +586,7 @@ class DayController extends ChangeNotifier {
     if (!next.isComplete) _campReached = false;
     _state = next;
     _watchDayEnd();
+    _watchTimers();
     notifyListeners();
   }
 
@@ -484,6 +623,7 @@ class DayController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _dayEnd?.cancel();
+    _timerEnd?.cancel();
     super.dispose();
   }
 }

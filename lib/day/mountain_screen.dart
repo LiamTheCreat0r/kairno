@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../alerts/alerts.dart';
 import '../theme.dart';
 import '../ui/bottom_panel.dart';
 import '../ui/day_segments.dart';
@@ -8,13 +9,20 @@ import 'altitude_text.dart';
 import 'day_controller.dart';
 import 'french.dart';
 import 'rules.dart';
+import 'walk_panel.dart';
 
-/// L'onglet Montagne : voir sa progression. Rien à y faire, tout se coche dans
-/// la liste.
+/// L'onglet Montagne : voir sa progression, et marcher avec un minuteur. Le
+/// reste se coche dans la liste.
 class MountainScreen extends StatelessWidget {
-  const MountainScreen({super.key, required this.day, required this.scene});
+  const MountainScreen({
+    super.key,
+    required this.day,
+    required this.scene,
+    required this.alerts,
+  });
 
   final DayController day;
+  final Alerts alerts;
   final Widget scene;
 
   @override
@@ -24,25 +32,31 @@ class MountainScreen extends StatelessWidget {
       // La scène n'est pas reconstruite à chaque changement d'état.
       child: scene,
       builder: (context, scene) {
+        final walking = day.walking;
         return Scaffold(
           body: BottomPanel(
             background: Stack(
               fit: StackFit.expand,
               children: [
                 scene!,
-                SafeArea(
-                  bottom: false,
-                  child: Align(
-                    alignment: Alignment.topLeft,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                      child: _Hud(day: day),
+                // Le panneau du minuteur est plus haut : on laisse la place
+                // au randonneur.
+                if (walking == null)
+                  SafeArea(
+                    bottom: false,
+                    child: Align(
+                      alignment: Alignment.topLeft,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                        child: _Hud(day: day),
+                      ),
                     ),
                   ),
-                ),
               ],
             ),
-            child: _Progress(day: day),
+            child: walking == null
+                ? _Progress(day: day)
+                : WalkPanel(day: day, habit: walking, alerts: alerts),
           ),
         );
       },
@@ -90,8 +104,8 @@ class _Hud extends StatelessWidget {
   }
 }
 
-/// Toujours une ligne et des segments : la scène n'est jamais redimensionnée en
-/// pleine marche.
+/// Toujours une ligne et des segments : la scène n'est redimensionnée que quand
+/// un minuteur commence ou finit.
 class _Progress extends StatelessWidget {
   const _Progress({required this.day});
 

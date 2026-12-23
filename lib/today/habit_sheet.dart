@@ -75,6 +75,15 @@ class _HabitSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final onDay = habit.onDay;
+    final when = onDay == null
+        ? formatWeekdays(habit.weekdays)
+        : formatDate(onDay);
+    final reminder = habit.reminder;
+    final walks =
+        habit.type == HabitType.timer &&
+        isPlanned(habit, day.date) &&
+        !day.isResting &&
+        !day.isDone(habit);
     final counts =
         habit.type == HabitType.count &&
         isPlanned(habit, day.date) &&
@@ -92,9 +101,9 @@ class _HabitSheet extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              onDay == null
-                  ? formatWeekdays(habit.weekdays)
-                  : formatDate(onDay),
+              reminder == null
+                  ? when
+                  : '$when, rappel à ${formatMinutes(reminder)}',
               style: const TextStyle(fontSize: 15, color: KairnoColors.deep),
             ),
             if (counts) ...[
@@ -110,6 +119,22 @@ class _HabitSheet extends StatelessWidget {
               child: const Text('Modifier'),
             ),
             const SizedBox(height: 4),
+            if (walks)
+              TextButton(
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  day.toggle(habit);
+                },
+                child: const Text('C’est déjà fait'),
+              ),
+            if (day.hasTimer(habit))
+              TextButton(
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  day.stopTimer(habit);
+                },
+                child: const Text('Arrêter le minuteur'),
+              ),
             if (onDay != null && !(onDay == day.date && day.isDone(habit)))
               TextButton(
                 onPressed: () => _postpone(context, onDay),

@@ -6,7 +6,7 @@
 
 > Changé le 22 décembre, après l'essai de l'étape 2 : l'appli ressemblait trop à un jeu. La liste passe devant, la montagne au second plan, et on ne redescend plus. `AccueilListe` remplace les autres maquettes là où elles se contredisent.
 
-> Ajouté le même jour, après le premier essai de la liste : prévoir des tâches pour les jours à venir (règle 9), et la lumière de la montagne suit l'heure du téléphone (règle 10).
+> Ajouté le même jour, après le premier essai de la liste : prévoir des tâches pour les jours à venir (règle 9), et la lumière de la montagne suit l'heure du téléphone (règle 12).
 
 Trois onglets, et rien de plus. L'appli s'ouvre sur le premier :
 
@@ -29,7 +29,9 @@ Hors onglets : `AppBienvenue`, `AppPremierSac` (premier lancement), `AppWidgets`
 7. Trois façons de valider : cocher, minuter, compter. Une erreur se corrige jusqu'à la fin de la journée.
 8. Départ à 180 m, au village.
 9. En plus des habitudes, jusqu'à trois tâches par jour, à faire une seule fois, prévues jusqu'à deux semaines à l'avance. Elles comptent comme une habitude (+30 m). Pas faite, une tâche passe toute seule au jour suivant.
-10. Le jour et la nuit suivent l'heure du téléphone et la saison, pas l'avancée de la journée. Tout tenu en plein jour : il s'assoit au bivouac au soleil. Encore en route le soir : il marche de nuit, avec une lampe.
+10. Un seul minuteur marche à la fois. Il compte pour la journée où il sonne. En pause, il ne passe pas la nuit. « Terminer » valide avant la fin : on se fait confiance.
+11. Pas de rappel pour ce qui est déjà fait, ni un jour de repos. Après deux semaines sans ouvrir l'appli, les rappels se taisent.
+12. Le jour et la nuit suivent l'heure du téléphone et la saison, pas l'avancée de la journée. Tout tenu en plein jour : il s'assoit au bivouac au soleil. Encore en route le soir : il marche de nuit, avec une lampe.
 
 L'historique garde le résultat de chaque jour. L'altitude se recalcule à partir de lui, elle n'est jamais une valeur isolée qu'on modifie.
 
@@ -91,6 +93,8 @@ Fini quand : plus aucune habitude n'est en dur dans le code ni dans la scène (`
 
 **4. Minuteur et rappels.** Écran de marche, pause, fin en arrière-plan, rappel par habitude.
 Fini quand : un minuteur de 20 minutes sonne à l'heure, écran éteint.
+
+> L'écran de marche est l'onglet Montagne, avec le panneau du minuteur : une seule scène, comme prévu. Avant de publier : `USE_EXACT_ALARM` (sonner à l'heure exacte) est à justifier auprès du Play Store.
 
 **5. Tempête et refuge.** Lendemain raté, raison, proposition d'alléger le sac, jour de repos.
 Fini quand : une semaine simulée avec bivouacs, tempête et refuge donne la bonne altitude.
