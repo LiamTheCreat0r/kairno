@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Le cairn en une couleur, pour la barre d'état. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M10,2h4v1h1v2h-1v1h-4v-1h-1v-2h1z
+            M8,7h8v1h1v2h-1v1h-8v-1h-1v-2h1z
+            M6,12h12v1h1v2h-1v1h-12v-1h-1v-2h1z
+            M4,17h16v1h1v3h-1v1h-16v-1h-1v-3h1z" />
+</vector>
