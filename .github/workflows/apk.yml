@@ -1,0 +1,61 @@
+# Compile un APK à chaque push sur main. Il se télécharge en bas de la page de l'exécution.
+name: APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Un nouveau push remplace la compilation en cours.
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: 3.50.1
+          cache: true
+
+      # Android n'installe une mise à jour que si elle est signée avec la même clé.
+      # Sans ce secret, Gradle en crée une nouvelle à chaque fois.
+      - name: Reprendre la clé de signature
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_DEBUG_KEYSTORE }}
+        run: |
+          if [ -z "$KEYSTORE" ]; then
+            echo "::warning::Secret ANDROID_DEBUG_KEYSTORE absent : cet APK ne pourra pas mettre à jour une appli déjà installée."
+            exit 0
+          fi
+          mkdir -p ~/.android
+          printf '%s' "$KEYSTORE" | base64 --decode > ~/.android/debug.keystore
+
+      # En profile, comme sur le téléphone : la version release n'a pas encore été essayée.
+      - run: flutter build apk --profile --target-platform android-arm64
+
+      - name: Nommer l'APK d'après le commit
+        run: mv build/app/outputs/flutter-apk/app-profile.apk "kairno-${GITHUB_SHA::7}.apk"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: kairno-*.apk
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
