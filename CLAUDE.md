@@ -77,3 +77,8 @@ Icône de l'appli : `dart run tool/icon.dart` redessine le cairn de la scène et
 - Doit marcher hors ligne : tout est dans l'appli.
 - Respecter la réduction des animations (`Mountain.still`).
 - Pixel 8a : 29 images/s au lancement (étape 1). La fluidité dans la durée et la chauffe restent à mesurer.
+
+## GitHub
+
+- Ne jamais créditer Claude : ni auteur, ni `Co-Authored-By`, ni lien de session dans les commits, ni mention « Generated with » dans les pull requests. L'auteur des commits est Liam.
+- `README.md` est une vitrine en anglais, avec les captures de `captures/`. Pas d'instructions de lancement.
