@@ -15,15 +15,25 @@ import '../ui/day_strip.dart';
 import '../ui/kairno_icon.dart';
 import '../ui/stair_border.dart';
 import '../ui/stair_field.dart';
+import '../update/update_row.dart';
+import '../update/updater.dart';
 import 'habit_row.dart';
 
 /// L'accueil : la liste du jour, et celle des jours à venir. La montagne n'y est
 /// qu'un rappel.
 class TodayScreen extends StatefulWidget {
-  const TodayScreen({super.key, required this.day, required this.alerts});
+  const TodayScreen({
+    super.key,
+    required this.day,
+    required this.alerts,
+    this.updater,
+  });
 
   final DayController day;
   final Alerts alerts;
+
+  /// Null quand l'appli ne se met pas à jour seule.
+  final Updater? updater;
 
   @override
   State<TodayScreen> createState() => _TodayScreenState();
@@ -81,6 +91,8 @@ class _TodayScreenState extends State<TodayScreen> {
                   tasksOn: day.tasksOn,
                   onSelect: _select,
                 ),
+                if (widget.updater case final updater? when !later)
+                  UpdateRow(updater: updater),
                 const SizedBox(height: 28),
                 ...later ? _later(date) : _today(),
               ],

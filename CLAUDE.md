@@ -65,6 +65,7 @@ Rendue par `flutter_scene` (Flutter GPU). Portage en Dart du prototype Three.js 
   - `mountain_screen.dart` : l'onglet Montagne ; `DayState` : ce que la scène reçoit
   - `walk_panel.dart` : le minuteur, sous la montagne à la place de la progression. `Countdown` se redessine chaque seconde ; le temps se calcule toujours avec l'heure de départ (`rules.dart`)
 - `lib/alerts/` : les notifications. `plannedAlerts` dit tout ce qui doit sonner d'après la journée, `AlertSync` met le téléphone d'accord à chaque changement, `PhoneAlerts` est seul à connaître `flutter_local_notifications`. Rien à programmer à la main ailleurs. Tests : `FakeAlerts`
+- `lib/update/` : les mises à jour depuis GitHub. `Updater` cherche une version plus récente (à l'ouverture, au plus toutes les 6 h) et mène l'installation, `Updates` est tout ce qui touche au réseau et au téléphone (`AndroidUpdates`, `UpdateChannel.kt` ; tests : `FakeUpdates`). Actif seulement en profile avec `KAIRNO_BUILD`, donné par l'action : un APK compilé sur le Mac ne propose rien
 - `lib/carnet/` : le relief est encore une image
 - `lib/scene/` : montre l'état, ne décide jamais des règles. Si elle ne charge pas, `DayController.sceneLost` laisse la journée se terminer sans elle
 - Le panneau de Montagne ne change de hauteur que quand un minuteur commence ou finit, pour ne pas redimensionner la scène en pleine marche.
@@ -82,5 +83,7 @@ Icône de l'appli : `dart run tool/icon.dart` redessine le cairn de la scène et
 
 ## GitHub
 
+- Chaque push sur `main` publie une release `build-<numéro>` avec un APK par architecture (`.github/workflows/apk.yml`). L'appli installée s'en sert : ne pas changer le tag, les noms des fichiers ni la clé de signature (secret `ANDROID_DEBUG_KEYSTORE`). Le `versionCode` reste 1 pour tous, sinon Android refuserait ensuite un APK compilé sur le Mac.
+- Google Play interdit à une appli qu'il distribue de se mettre à jour sans lui. `REQUEST_INSTALL_PACKAGES` reste donc dans le manifeste `profile`, jamais dans `main` : une version release, future version Play, ne se met pas à jour seule.
 - Ne jamais créditer Claude : ni auteur, ni `Co-Authored-By`, ni lien de session dans les commits, ni mention « Generated with » dans les pull requests. L'auteur des commits est Liam.
 - `README.md` est une vitrine en anglais, avec les captures de `captures/`. Pas d'instructions de lancement.

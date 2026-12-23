@@ -57,6 +57,7 @@ Settings   premierLancement, rappelsActifs, grain, son
 
 - État : Riverpod. Navigation : go_router avec trois branches.
 - Stockage local : Drift (SQLite). Pas de compte ni de serveur en V1.
+- Mises à jour : depuis les releases GitHub en attendant une publication, au plus une question toutes les 6 h. Aucun autre accès au réseau. Jamais dans une version Google Play, qui l'interdit.
 - Rappels : flutter_local_notifications. Widgets : home_widget, avec une partie native.
 - Une seule instance de la scène, gardée en vie entre les onglets et mise en pause quand elle est cachée.
 - Commandes à la scène : `setState`, `pause`, `resume`, plus `setFraming(jour | marche | bivouac | tempete | refuge)` à ajouter. Le minuteur et le refuge ont un cadrage différent de l'accueil.
