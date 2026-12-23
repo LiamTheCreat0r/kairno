@@ -399,6 +399,110 @@ void main() {
     });
   });
 
+  group('le minuteur', () {
+    void later(Duration duration) => now = now.add(duration);
+
+    test('la pause ne compte pas', () async {
+      final day = await launch();
+      final walk = day.planned[2];
+      day.startTimer(walk);
+      later(const Duration(minutes: 5));
+      expect(day.timeLeft(walk), const Duration(minutes: 15));
+      day.pauseTimer(walk);
+      later(const Duration(hours: 1));
+      expect(day.timeLeft(walk), const Duration(minutes: 15));
+      expect(day.timerEndOf(walk), isNull);
+      day.startTimer(walk);
+      expect(day.timerEndOf(walk), now.add(const Duration(minutes: 15)));
+      expect(day.isDone(walk), isFalse);
+    });
+
+    test('finit même appli fermée, à l’heure où il a sonné', () async {
+      var day = await launch();
+      day.startTimer(day.planned[2]);
+      final end = now.add(const Duration(minutes: 20));
+      later(const Duration(minutes: 8));
+      day = await launch();
+      expect(day.timeLeft(day.planned[2]), const Duration(minutes: 12));
+      later(const Duration(hours: 3));
+      day = await launch();
+      expect(day.isDone(day.planned[2]), isTrue);
+      expect(day.completedAt(day.planned[2]), end);
+      expect(day.walking, isNull);
+      expect(day.state.altitude, 210);
+    });
+
+    test('fini hier, il compte pour hier', () async {
+      var day = await launch();
+      day.startTimer(day.planned[2]);
+      now = DateTime(2026, 12, 23, 9);
+      day = await launch();
+      expect(day.state.altitude, 210);
+      expect(day.isDone(day.planned[2]), isFalse);
+      expect((await history()).first.meters, 30);
+    });
+
+    test('à cheval sur 4 h, il compte pour la nouvelle journée', () async {
+      now = DateTime(2026, 12, 23, 3, 50);
+      var day = await launch();
+      day.startTimer(day.planned[2]);
+      now = DateTime(2026, 12, 23, 4, 1);
+      day = await launch();
+      expect(day.isRunning(day.planned[2]), isTrue);
+      now = DateTime(2026, 12, 23, 4, 10);
+      await day.catchUp();
+      expect(day.isDone(day.planned[2]), isTrue);
+      expect((await history()).map((d) => d.meters), [0, 0]);
+    });
+
+    test('en pause, il ne passe pas la nuit', () async {
+      var day = await launch();
+      day.startTimer(day.planned[2]);
+      day.pauseTimer(day.planned[2]);
+      now = DateTime(2026, 12, 23, 9);
+      day = await launch();
+      expect(day.walking, isNull);
+      day = await launch();
+      expect(day.walking, isNull);
+    });
+
+    test('terminer plus tôt, arrêter, se reposer', () async {
+      final day = await launch();
+      final walk = day.planned[2];
+      day.startTimer(walk);
+      day.stopTimer(walk);
+      expect(day.walking, isNull);
+      expect(day.isDone(walk), isFalse);
+      day.startTimer(walk);
+      day.toggle(walk);
+      expect(day.walking, isNull);
+      expect(day.isDone(walk), isTrue);
+      day.toggle(walk);
+      day.startTimer(walk);
+      day.rest();
+      expect(day.walking, isNull);
+      day.startTimer(walk);
+      expect(day.walking, isNull);
+    });
+
+    test('un seul marche à la fois', () async {
+      final day = await launch();
+      await day.addHabit((
+        name: 'Méditer',
+        type: HabitType.timer,
+        target: 10,
+        unit: null,
+        weekdays: {1, 2, 3, 4, 5, 6, 7},
+        onDay: null,
+      ));
+      day.startTimer(day.planned[2]);
+      day.startTimer(day.planned.last);
+      expect(day.isRunning(day.planned[2]), isFalse);
+      expect(day.hasTimer(day.planned[2]), isTrue);
+      expect(day.walking!.name, 'Méditer');
+    });
+  });
+
   test('les sept derniers jours d’une habitude', () async {
     var day = await launch();
     day.toggle(day.planned.first);

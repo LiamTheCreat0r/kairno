@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'alerts/alerts.dart';
 import 'carnet/carnet_screen.dart';
 import 'day/day_controller.dart';
 import 'day/mountain_screen.dart';
@@ -11,6 +12,8 @@ import 'shell.dart';
 import 'today/today_screen.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
+  final alerts = ref.watch(alertsProvider);
+
   /// Un écran relié à la journée en cours.
   GoRoute screen(
     String path,
@@ -33,12 +36,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       StatefulShellRoute.indexedStack(
         builder: (_, _, tabs) => KairnoShell(tabs: tabs),
         branches: [
-          tab('/', (day) => TodayScreen(day: day)),
+          tab('/', (day) => TodayScreen(day: day, alerts: alerts)),
           tab(
             '/montagne',
             (day) => MountainScreen(
               day: day,
               scene: MountainView(day: day),
+              alerts: alerts,
             ),
           ),
           tab('/carnet', (day) => CarnetScreen(day: day)),
@@ -57,6 +61,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
     ],
+  );
+  alerts.onOpen(
+    (kind) => router.go(switch (kind) {
+      AlertKind.reminder => '/',
+      AlertKind.timer => '/montagne',
+    }),
   );
   ref.onDispose(router.dispose);
   return router;

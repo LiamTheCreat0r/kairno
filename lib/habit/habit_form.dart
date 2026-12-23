@@ -31,16 +31,14 @@ class _HabitFormState extends State<HabitForm> {
   late final _habit = widget.habit;
   late final _name = TextEditingController(text: _habit?.name);
   late final _target = TextEditingController(
-    text: _counted ? '${_habit!.target}' : '10',
+    text: _type == HabitType.check ? '10' : '${_habit!.target}',
   );
   late final _unit = TextEditingController(text: _habit?.unit);
-  late var _counts = _counted;
+  late var _type = _habit?.type ?? HabitType.check;
   late final _weekdays = {...?_habit?.weekdays};
 
   late var _once = _habit == null || _habit.onDay != null;
   late var _onDay = _habit?.onDay ?? widget.onDay ?? widget.day.date;
-
-  bool get _counted => _habit?.type == HabitType.count;
 
   @override
   void initState() {
@@ -86,28 +84,14 @@ class _HabitFormState extends State<HabitForm> {
         onDay: _onDay,
       );
     }
-    if (_weekdays.isEmpty || (_counts && target < 1)) {
-      return null;
-    }
-    if (_counts) {
-      final unit = _unit.text.trim();
-      return (
-        name: name,
-        type: HabitType.count,
-        target: target,
-        unit: unit.isEmpty ? null : unit,
-        weekdays: {..._weekdays},
-        onDay: null,
-      );
-    }
-    // Les habitudes à minuter se cochent jusqu'à l'étape 4 : on ne perd pas
-    // leur durée en les modifiant.
-    final keeps = _habit?.type == HabitType.timer;
+    final checked = _type == HabitType.check;
+    if (_weekdays.isEmpty || (!checked && target < 1)) return null;
+    final unit = _unit.text.trim();
     return (
       name: name,
-      type: keeps ? HabitType.timer : HabitType.check,
-      target: keeps ? _habit!.target : 1,
-      unit: null,
+      type: _type,
+      target: checked ? 1 : target,
+      unit: _type == HabitType.count && unit.isNotEmpty ? unit : null,
       weekdays: {..._weekdays},
       onDay: null,
     );
@@ -192,21 +176,42 @@ class _HabitFormState extends State<HabitForm> {
                               child: _Choice(
                                 title: 'Cocher',
                                 detail: 'fait ou pas',
-                                selected: !_counts,
-                                onTap: () => setState(() => _counts = false),
+                                selected: _type == HabitType.check,
+                                onTap: () =>
+                                    setState(() => _type = HabitType.check),
+                              ),
+                            ),
+                            Expanded(
+                              child: _Choice(
+                                title: 'Minuter',
+                                detail: 'marche, lecture',
+                                selected: _type == HabitType.timer,
+                                onTap: () =>
+                                    setState(() => _type = HabitType.timer),
                               ),
                             ),
                             Expanded(
                               child: _Choice(
                                 title: 'Compter',
-                                detail: 'pages, verres…',
-                                selected: _counts,
-                                onTap: () => setState(() => _counts = true),
+                                detail: 'pages, verres',
+                                selected: _type == HabitType.count,
+                                onTap: () =>
+                                    setState(() => _type = HabitType.count),
                               ),
                             ),
                           ],
                         ),
-                        if (_counts) ...[
+                        if (_type == HabitType.timer) ...[
+                          const _Label('Combien de minutes ?'),
+                          StairField(
+                            label: 'Combien de minutes',
+                            controller: _target,
+                            onChanged: (_) => setState(() {}),
+                            number: true,
+                            maxLength: 3,
+                          ),
+                        ],
+                        if (_type == HabitType.count) ...[
                           const _Label('Combien par jour ?'),
                           Row(
                             spacing: 8,

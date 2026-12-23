@@ -40,6 +40,32 @@ bool isPlanned(Habit habit, DateTime date) {
 
 bool isHeld(Habit habit, int value) => value >= habit.target;
 
+/// Temps déjà passé, pauses déduites. Se calcule avec l'heure de départ : juste
+/// même si l'appli a été fermée entre-temps.
+Duration elapsed(TimerRun run, DateTime now) {
+  final time =
+      (run.pausedAt ?? now).difference(run.startedAt) -
+      Duration(seconds: run.pausedSeconds);
+  return time.isNegative ? Duration.zero : time;
+}
+
+/// L'instant où le minuteur sonne, ou null s'il est en pause.
+DateTime? timerEnd(TimerRun run, Habit habit) => run.pausedAt != null
+    ? null
+    : run.startedAt.add(
+        Duration(minutes: habit.target, seconds: run.pausedSeconds),
+      );
+
+/// L'instant d'un rappel, pour la journée [date]. Après minuit et avant 4 h,
+/// c'est encore la même journée.
+DateTime reminderTime(DateTime date, int minutes) => DateTime(
+  date.year,
+  date.month,
+  date.day + (minutes < dayEndHour * 60 ? 1 : 0),
+  0,
+  minutes,
+);
+
 /// Le résultat d'une journée terminée. On garde toujours les mètres gagnés : une
 /// journée incomplète arrête le randonneur, elle ne le fait jamais redescendre.
 /// Un jour sans habitude prévue est neutre.

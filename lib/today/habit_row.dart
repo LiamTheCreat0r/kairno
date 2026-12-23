@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/database.dart';
+import '../day/countdown.dart';
 import '../day/day_controller.dart';
 import '../day/french.dart';
 import '../theme.dart';
@@ -9,7 +10,8 @@ import '../ui/kairno_icon.dart';
 import '../ui/stair_border.dart';
 import 'habit_sheet.dart';
 
-/// Une habitude dans la liste. La case la tient ; le reste de la ligne ouvre sa
+/// Une habitude dans la liste. La case la tient, compte un de plus ou lance le
+/// minuteur ; le reste de la ligne ouvre sa
 /// feuille (compter, modifier, retirer).
 class HabitRow extends StatelessWidget {
   const HabitRow({
@@ -17,6 +19,7 @@ class HabitRow extends StatelessWidget {
     required this.day,
     required this.habit,
     required this.planned,
+    required this.onWalk,
   });
 
   final DayController day;
@@ -24,6 +27,9 @@ class HabitRow extends StatelessWidget {
 
   /// Prévue aujourd'hui : elle a une case. Sinon, elle est seulement montrée.
   final bool planned;
+
+  /// Ouvre le minuteur.
+  final VoidCallback onWalk;
 
   /// Null pour une tâche des jours à venir : la section dit déjà tout.
   String? get _detail {
@@ -40,6 +46,7 @@ class HabitRow extends StatelessWidget {
   }
 
   void _tap() {
+    if (habit.type == HabitType.timer && !day.isDone(habit)) return onWalk();
     final counts = habit.type == HabitType.count && !day.isDone(habit);
     counts ? day.count(habit) : day.toggle(habit);
     if (!day.isDone(habit)) return;
@@ -48,6 +55,12 @@ class HabitRow extends StatelessWidget {
         ? HapticFeedback.heavyImpact()
         : HapticFeedback.lightImpact();
   }
+
+  static const _small = TextStyle(
+    fontSize: 14,
+    height: 1.3,
+    color: KairnoColors.deep,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -84,16 +97,20 @@ class HabitRow extends StatelessWidget {
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
-                            if (_detail case final detail?) ...[
+                            if (planned && day.hasTimer(habit)) ...[
                               const SizedBox(height: 2),
-                              Text(
-                                detail,
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  height: 1.3,
-                                  color: KairnoColors.deep,
+                              Countdown(
+                                day: day,
+                                habit: habit,
+                                builder: (_, left) => Text(
+                                  '${day.isRunning(habit) ? 'En marche' : 'En pause'}'
+                                  ', encore ${formatCountdown(left)}',
+                                  style: _small,
                                 ),
                               ),
+                            ] else if (_detail case final detail?) ...[
+                              const SizedBox(height: 2),
+                              Text(detail, style: _small),
                             ],
                           ],
                         ),
@@ -126,12 +143,20 @@ class _Box extends StatelessWidget {
   Widget build(BuildContext context) {
     final held = day.isDone(habit);
     final counts = habit.type == HabitType.count && !held;
+    final walks = habit.type == HabitType.timer && !held;
+    final going = walks && day.hasTimer(habit);
     return Semantics(
       container: true,
-      checked: counts ? null : held,
-      button: counts,
+      checked: counts || walks ? null : held,
+      button: counts || walks,
       enabled: onTap != null,
-      label: counts ? 'Ajouter un : ${habit.name}' : habit.name,
+      label: counts
+          ? 'Ajouter un : ${habit.name}'
+          : going
+          ? 'Voir le minuteur : ${habit.name}'
+          : walks
+          ? 'Lancer : ${habit.name}'
+          : habit.name,
       child: InkWell(
         onTap: onTap,
         child: Padding(
@@ -142,9 +167,13 @@ class _Box extends StatelessWidget {
             height: 32,
             alignment: Alignment.center,
             decoration: ShapeDecoration(
-              color: held ? KairnoColors.fire : KairnoColors.snow,
+              color: held
+                  ? KairnoColors.fire
+                  : going
+                  ? KairnoColors.ink
+                  : KairnoColors.snow,
               shape: StairBorder.small(
-                side: held
+                side: held || going
                     ? BorderSide.none
                     : BorderSide(
                         width: 2,
@@ -160,10 +189,12 @@ class _Box extends StatelessWidget {
                     color: KairnoColors.ink,
                     size: 20,
                   )
-                : counts
+                : counts || walks
                 ? KairnoIcon(
-                    KairnoIcons.plus,
-                    color: onTap == null
+                    counts ? KairnoIcons.plus : KairnoIcons.play,
+                    color: going
+                        ? KairnoColors.snow
+                        : onTap == null
                         ? KairnoColors.soft
                         : KairnoColors.steel,
                     size: 16,

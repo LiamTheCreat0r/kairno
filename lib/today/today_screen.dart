@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../alerts/alerts.dart';
 import '../data/database.dart';
 import '../day/altitude_text.dart';
 import '../day/day_controller.dart';
@@ -19,9 +20,10 @@ import 'habit_row.dart';
 /// L'accueil : la liste du jour, et celle des jours à venir. La montagne n'y est
 /// qu'un rappel.
 class TodayScreen extends StatefulWidget {
-  const TodayScreen({super.key, required this.day});
+  const TodayScreen({super.key, required this.day, required this.alerts});
 
   final DayController day;
+  final Alerts alerts;
 
   @override
   State<TodayScreen> createState() => _TodayScreenState();
@@ -37,6 +39,17 @@ class _TodayScreenState extends State<TodayScreen> {
   Future<void> _add(DateTime date) async {
     final added = await context.push<DateTime>('/habitude', extra: date);
     if (added != null && mounted) _select(added);
+  }
+
+  /// Lance le minuteur, ou le retrouve, et passe à la montagne.
+  void _walk(Habit habit) {
+    if (!widget.day.hasTimer(habit)) {
+      widget.day.startTimer(habit);
+      HapticFeedback.lightImpact();
+      // Sans attendre la réponse : la marche est déjà partie.
+      widget.alerts.ask();
+    }
+    context.go('/montagne');
   }
 
   @override
@@ -153,6 +166,7 @@ class _TodayScreenState extends State<TodayScreen> {
           day: widget.day,
           habit: habit,
           planned: planned,
+          onWalk: () => _walk(habit),
         ),
       );
 }

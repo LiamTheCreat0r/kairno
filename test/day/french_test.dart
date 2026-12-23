@@ -9,6 +9,13 @@ void main() {
     expect(formatMeters(1860), '1\u00A0860');
   });
 
+  test('compte à rebours', () {
+    expect(formatCountdown(const Duration(minutes: 20)), '20:00');
+    expect(formatCountdown(const Duration(milliseconds: 61001)), '1:02');
+    expect(formatCountdown(Duration.zero), '0:00');
+    expect(formatCountdown(const Duration(minutes: 65)), '1:05:00');
+  });
+
   test('dates et heures', () {
     expect(formatDate(DateTime.utc(2027)), 'Vendredi 1er janvier');
     expect(formatDate(DateTime.utc(2027), weekday: false), '1er janvier');

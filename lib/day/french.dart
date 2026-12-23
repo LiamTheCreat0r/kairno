@@ -27,6 +27,16 @@ String formatTime(DateTime time) => time.minute == 0
     ? '${time.hour}\u00A0h'
     : '${time.hour}\u00A0h\u00A0${time.minute.toString().padLeft(2, '0')}';
 
+/// « 12:48 », « 1:05:00 ». Arrondi à la seconde du dessus : un minuteur de
+/// 20 minutes commence à 20:00.
+String formatCountdown(Duration left) {
+  final seconds = (left.inMilliseconds / 1000).ceil();
+  String two(int n) => n.toString().padLeft(2, '0');
+  final hours = seconds ~/ 3600, minutes = seconds ~/ 60 % 60;
+  return '${hours > 0 ? '$hours:${two(minutes)}' : minutes}'
+      ':${two(seconds % 60)}';
+}
+
 /// Un nombre d'habitudes : « quatre », ou « 6 » au-delà de cinq.
 String formatCount(int count) =>
     count < _numbers.length ? _numbers[count] : '$count';
