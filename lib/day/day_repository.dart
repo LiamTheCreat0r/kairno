@@ -10,6 +10,7 @@ typedef Journal = ({
   List<Day> days,
   List<HabitLog> logs,
   List<TimerRun> timers,
+  String? name,
 });
 
 /// Lit et écrit les journées. Ne connaît pas les règles.
@@ -30,7 +31,14 @@ class DayRepository {
     )..orderBy([(d) => OrderingTerm.asc(d.date)])).get();
     final logs = await _db.select(_db.habitLogs).get();
     final timers = await _db.select(_db.timerRuns).get();
-    return (habits: habits, days: days, logs: logs, timers: timers);
+    final settings = await _db.select(_db.settingsTable).getSingle();
+    return (
+      habits: habits,
+      days: days,
+      logs: logs,
+      timers: timers,
+      name: settings.name,
+    );
   });
 
   /// Remplit une liste vide. Provisoire : l'étape 7 permettra de choisir ses
@@ -72,6 +80,10 @@ class DayRepository {
 
   Future<void> saveLog(HabitLog log) =>
       _db.into(_db.habitLogs).insertOnConflictUpdate(log.toCompanion(false));
+
+  Future<void> saveName(String? name) => _db
+      .update(_db.settingsTable)
+      .write(SettingsTableCompanion(name: Value(name)));
 
   Future<void> saveTimer(TimerRun run) =>
       _db.into(_db.timerRuns).insertOnConflictUpdate(run.toCompanion(false));

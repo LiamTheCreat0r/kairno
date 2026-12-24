@@ -68,22 +68,26 @@ class _Tab extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 KairnoIcon(tab.icon, color: selected ? active : idle),
                 const SizedBox(height: 2),
-                Text(
-                  tab.label,
-                  maxLines: 1,
-                  // Trois onglets côte à côte : au-delà, le texte déborderait.
-                  textScaler: MediaQuery.textScalerOf(context)
-                      .clamp(maxScaleFactor: 1.6),
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                    color: selected ? colors.onSurface : idle,
+                // Quatre onglets côte à côte : sur un petit écran, le plus long
+                // rétrécit au lieu de déborder.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    tab.label,
+                    maxLines: 1,
+                    textScaler: MediaQuery.textScalerOf(context)
+                        .clamp(maxScaleFactor: 1.3),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                      color: selected ? colors.onSurface : idle,
+                    ),
                   ),
                 ),
               ],

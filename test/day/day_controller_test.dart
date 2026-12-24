@@ -55,6 +55,22 @@ void main() {
     expect(day.date, DateTime.utc(2026, 12, 22));
   });
 
+  test('le prénom et les totaux survivent à un redémarrage', () async {
+    var day = await launch();
+    expect(day.name, isEmpty);
+    day.rename('  Camille ');
+    holdAll(day);
+    now = DateTime(2026, 12, 24, 9);
+    day = await launch();
+    expect(day.name, 'Camille');
+    expect(day.dayCount, 3);
+    expect(day.heldCount, 4);
+
+    day.rename('');
+    day = await launch();
+    expect(day.name, isEmpty);
+  });
+
   test('chaque habitude tenue ajoute 30 m, décocher annule', () async {
     final day = await launch();
     day.toggle(day.planned.first);

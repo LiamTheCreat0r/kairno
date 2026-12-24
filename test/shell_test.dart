@@ -78,7 +78,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     final alerts = FakeAlerts();
     await pumpKairno(tester, size: const Size(320, 568), alerts: alerts);
-    for (final tab in ['Carnet', 'Montagne', 'Aujourd’hui']) {
+    for (final tab in ['Profil', 'Carnet', 'Montagne', 'Aujourd’hui']) {
       await open(tester, tab);
       expect(tester.takeException(), isNull);
     }

@@ -143,6 +143,9 @@ class SettingsTable extends Table {
   RealColumn get grain => real().withDefault(const Constant(1.25))();
   BoolColumn get sound => boolean().withDefault(const Constant(true))();
 
+  /// Le prénom écrit dans le profil. Null tant qu'il est vide.
+  TextColumn get name => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }
