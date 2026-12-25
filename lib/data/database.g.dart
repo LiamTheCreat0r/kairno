@@ -1780,6 +1780,15 @@ class $SettingsTableTable extends SettingsTable
     ),
     defaultValue: const Constant(true),
   );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1787,6 +1796,7 @@ class $SettingsTableTable extends SettingsTable
     reminders,
     grain,
     sound,
+    name,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1830,6 +1840,12 @@ class $SettingsTableTable extends SettingsTable
         sound.isAcceptableOrUnknown(data['sound']!, _soundMeta),
       );
     }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    }
     return context;
   }
 
@@ -1859,6 +1875,10 @@ class $SettingsTableTable extends SettingsTable
         DriftSqlType.bool,
         data['${effectivePrefix}sound'],
       )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      ),
     );
   }
 
@@ -1876,12 +1896,16 @@ class Settings extends DataClass implements Insertable<Settings> {
   /// Pixels logiques par pixel tramé.
   final double grain;
   final bool sound;
+
+  /// Le prénom écrit dans le profil. Null tant qu'il est vide.
+  final String? name;
   const Settings({
     required this.id,
     required this.firstLaunch,
     required this.reminders,
     required this.grain,
     required this.sound,
+    this.name,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1891,6 +1915,9 @@ class Settings extends DataClass implements Insertable<Settings> {
     map['reminders'] = Variable<bool>(reminders);
     map['grain'] = Variable<double>(grain);
     map['sound'] = Variable<bool>(sound);
+    if (!nullToAbsent || name != null) {
+      map['name'] = Variable<String>(name);
+    }
     return map;
   }
 
@@ -1901,6 +1928,7 @@ class Settings extends DataClass implements Insertable<Settings> {
       reminders: Value(reminders),
       grain: Value(grain),
       sound: Value(sound),
+      name: name == null && nullToAbsent ? const Value.absent() : Value(name),
     );
   }
 
@@ -1915,6 +1943,7 @@ class Settings extends DataClass implements Insertable<Settings> {
       reminders: serializer.fromJson<bool>(json['reminders']),
       grain: serializer.fromJson<double>(json['grain']),
       sound: serializer.fromJson<bool>(json['sound']),
+      name: serializer.fromJson<String?>(json['name']),
     );
   }
   @override
@@ -1926,6 +1955,7 @@ class Settings extends DataClass implements Insertable<Settings> {
       'reminders': serializer.toJson<bool>(reminders),
       'grain': serializer.toJson<double>(grain),
       'sound': serializer.toJson<bool>(sound),
+      'name': serializer.toJson<String?>(name),
     };
   }
 
@@ -1935,12 +1965,14 @@ class Settings extends DataClass implements Insertable<Settings> {
     bool? reminders,
     double? grain,
     bool? sound,
+    Value<String?> name = const Value.absent(),
   }) => Settings(
     id: id ?? this.id,
     firstLaunch: firstLaunch ?? this.firstLaunch,
     reminders: reminders ?? this.reminders,
     grain: grain ?? this.grain,
     sound: sound ?? this.sound,
+    name: name.present ? name.value : this.name,
   );
   Settings copyWithCompanion(SettingsTableCompanion data) {
     return Settings(
@@ -1951,6 +1983,7 @@ class Settings extends DataClass implements Insertable<Settings> {
       reminders: data.reminders.present ? data.reminders.value : this.reminders,
       grain: data.grain.present ? data.grain.value : this.grain,
       sound: data.sound.present ? data.sound.value : this.sound,
+      name: data.name.present ? data.name.value : this.name,
     );
   }
 
@@ -1961,13 +1994,15 @@ class Settings extends DataClass implements Insertable<Settings> {
           ..write('firstLaunch: $firstLaunch, ')
           ..write('reminders: $reminders, ')
           ..write('grain: $grain, ')
-          ..write('sound: $sound')
+          ..write('sound: $sound, ')
+          ..write('name: $name')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, firstLaunch, reminders, grain, sound);
+  int get hashCode =>
+      Object.hash(id, firstLaunch, reminders, grain, sound, name);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1976,7 +2011,8 @@ class Settings extends DataClass implements Insertable<Settings> {
           other.firstLaunch == this.firstLaunch &&
           other.reminders == this.reminders &&
           other.grain == this.grain &&
-          other.sound == this.sound);
+          other.sound == this.sound &&
+          other.name == this.name);
 }
 
 class SettingsTableCompanion extends UpdateCompanion<Settings> {
@@ -1985,12 +2021,14 @@ class SettingsTableCompanion extends UpdateCompanion<Settings> {
   final Value<bool> reminders;
   final Value<double> grain;
   final Value<bool> sound;
+  final Value<String?> name;
   const SettingsTableCompanion({
     this.id = const Value.absent(),
     this.firstLaunch = const Value.absent(),
     this.reminders = const Value.absent(),
     this.grain = const Value.absent(),
     this.sound = const Value.absent(),
+    this.name = const Value.absent(),
   });
   SettingsTableCompanion.insert({
     this.id = const Value.absent(),
@@ -1998,6 +2036,7 @@ class SettingsTableCompanion extends UpdateCompanion<Settings> {
     this.reminders = const Value.absent(),
     this.grain = const Value.absent(),
     this.sound = const Value.absent(),
+    this.name = const Value.absent(),
   });
   static Insertable<Settings> custom({
     Expression<int>? id,
@@ -2005,6 +2044,7 @@ class SettingsTableCompanion extends UpdateCompanion<Settings> {
     Expression<bool>? reminders,
     Expression<double>? grain,
     Expression<bool>? sound,
+    Expression<String>? name,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -2012,6 +2052,7 @@ class SettingsTableCompanion extends UpdateCompanion<Settings> {
       if (reminders != null) 'reminders': reminders,
       if (grain != null) 'grain': grain,
       if (sound != null) 'sound': sound,
+      if (name != null) 'name': name,
     });
   }
 
@@ -2021,6 +2062,7 @@ class SettingsTableCompanion extends UpdateCompanion<Settings> {
     Value<bool>? reminders,
     Value<double>? grain,
     Value<bool>? sound,
+    Value<String?>? name,
   }) {
     return SettingsTableCompanion(
       id: id ?? this.id,
@@ -2028,6 +2070,7 @@ class SettingsTableCompanion extends UpdateCompanion<Settings> {
       reminders: reminders ?? this.reminders,
       grain: grain ?? this.grain,
       sound: sound ?? this.sound,
+      name: name ?? this.name,
     );
   }
 
@@ -2049,6 +2092,9 @@ class SettingsTableCompanion extends UpdateCompanion<Settings> {
     if (sound.present) {
       map['sound'] = Variable<bool>(sound.value);
     }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
     return map;
   }
 
@@ -2059,7 +2105,8 @@ class SettingsTableCompanion extends UpdateCompanion<Settings> {
           ..write('firstLaunch: $firstLaunch, ')
           ..write('reminders: $reminders, ')
           ..write('grain: $grain, ')
-          ..write('sound: $sound')
+          ..write('sound: $sound, ')
+          ..write('name: $name')
           ..write(')'))
         .toString();
   }
@@ -3409,6 +3456,7 @@ typedef $$SettingsTableTableCreateCompanionBuilder =
       Value<bool> reminders,
       Value<double> grain,
       Value<bool> sound,
+      Value<String?> name,
     });
 typedef $$SettingsTableTableUpdateCompanionBuilder =
     SettingsTableCompanion Function({
@@ -3417,6 +3465,7 @@ typedef $$SettingsTableTableUpdateCompanionBuilder =
       Value<bool> reminders,
       Value<double> grain,
       Value<bool> sound,
+      Value<String?> name,
     });
 
 class $$SettingsTableTableFilterComposer
@@ -3450,6 +3499,11 @@ class $$SettingsTableTableFilterComposer
 
   ColumnFilters<bool> get sound => $composableBuilder(
     column: $table.sound,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -3487,6 +3541,11 @@ class $$SettingsTableTableOrderingComposer
     column: $table.sound,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$SettingsTableTableAnnotationComposer
@@ -3514,6 +3573,9 @@ class $$SettingsTableTableAnnotationComposer
 
   GeneratedColumn<bool> get sound =>
       $composableBuilder(column: $table.sound, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
 }
 
 class $$SettingsTableTableTableManager
@@ -3554,12 +3616,14 @@ class $$SettingsTableTableTableManager
                 Value<bool> reminders = const Value.absent(),
                 Value<double> grain = const Value.absent(),
                 Value<bool> sound = const Value.absent(),
+                Value<String?> name = const Value.absent(),
               }) => SettingsTableCompanion(
                 id: id,
                 firstLaunch: firstLaunch,
                 reminders: reminders,
                 grain: grain,
                 sound: sound,
+                name: name,
               ),
           createCompanionCallback:
               ({
@@ -3568,12 +3632,14 @@ class $$SettingsTableTableTableManager
                 Value<bool> reminders = const Value.absent(),
                 Value<double> grain = const Value.absent(),
                 Value<bool> sound = const Value.absent(),
+                Value<String?> name = const Value.absent(),
               }) => SettingsTableCompanion.insert(
                 id: id,
                 firstLaunch: firstLaunch,
                 reminders: reminders,
                 grain: grain,
                 sound: sound,
+                name: name,
               ),
           withReferenceMapper: (p0) => p0
               .map(

@@ -6,7 +6,7 @@ import 'theme.dart';
 import 'ui/kairno_icon.dart';
 import 'ui/kairno_tab_bar.dart';
 
-/// Les trois onglets, gardés en vie. La montagne se charge à la première visite,
+/// Les quatre onglets, gardés en vie. La montagne se charge à la première visite,
 /// puis se met en pause quand un autre onglet la cache.
 class KairnoShell extends StatelessWidget {
   const KairnoShell({super.key, required this.tabs});
@@ -17,6 +17,7 @@ class KairnoShell extends StatelessWidget {
     (label: 'Aujourd’hui', icon: KairnoIcons.list),
     (label: 'Montagne', icon: KairnoIcons.mountain),
     (label: 'Carnet', icon: KairnoIcons.book),
+    (label: 'Profil', icon: KairnoIcons.person),
   ];
 
   @override
@@ -42,8 +43,11 @@ class KairnoShell extends StatelessWidget {
               tabs: _tabs,
               current: tabs.currentIndex,
               // Toucher l'onglet déjà ouvert revient à son premier écran.
-              onSelect: (i) =>
-                  tabs.goBranch(i, initialLocation: i == tabs.currentIndex),
+              onSelect: (i) {
+                // Sinon le clavier resterait ouvert sur l'onglet suivant.
+                FocusManager.instance.primaryFocus?.unfocus();
+                tabs.goBranch(i, initialLocation: i == tabs.currentIndex);
+              },
             ),
           ),
         ),

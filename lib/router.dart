@@ -7,6 +7,7 @@ import 'carnet/carnet_screen.dart';
 import 'day/day_controller.dart';
 import 'day/mountain_screen.dart';
 import 'habit/habit_form.dart';
+import 'profile/profile_screen.dart';
 import 'scene/mountain_view.dart';
 import 'shell.dart';
 import 'today/today_screen.dart';
@@ -51,6 +52,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             ),
           ),
           tab('/carnet', (day) => CarnetScreen(day: day)),
+          tab('/profil', (day) => ProfileScreen(day: day, alerts: alerts)),
         ],
       ),
       // Par-dessus les onglets.

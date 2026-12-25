@@ -8,13 +8,16 @@
 
 > Ajouté le même jour, après le premier essai de la liste : prévoir des tâches pour les jours à venir (règle 9), et la lumière de la montagne suit l'heure du téléphone (règle 12).
 
-Trois onglets, et rien de plus. L'appli s'ouvre sur le premier :
+> Ajouté le 24 décembre : un quatrième onglet, Profil, tout à droite. Toujours sans compte ni serveur : le prénom reste sur le téléphone.
+
+Quatre onglets, et rien de plus. L'appli s'ouvre sur le premier :
 
 | Onglet | Rôle | Maquettes |
 |---|---|---|
 | **Aujourd'hui** | Faire sa journée, préparer les suivantes, gérer ses habitudes, sans 3D | `AccueilListe`, `AppHabitude` |
 | **Montagne** | Voir sa progression | `AccueilListe`, `AppEnMarche`, `AppRefuge` |
 | **Carnet** | Voir le chemin parcouru | `AccueilListe`, `AppCarnet` |
+| **Profil** | Son prénom, ses totaux, l'autorisation des rappels | |
 
 Hors onglets : `AppBienvenue`, `AppPremierSac` (premier lancement), `AppWidgets` (rappel et widgets).
 
@@ -44,7 +47,7 @@ HabitLog   habitId, date, valeur, terminéÀ?
 Day        date, statut (enCours | bivouac | halte | refuge | neutre),
            metres, mot?, raison?, seed
 TimerRun   habitId, débutÀ, pauseCumulée, pausedAt?
-Settings   premierLancement, rappelsActifs, grain, son
+Settings   premierLancement, rappelsActifs, grain, son, prénom?
 ```
 
 - `date` est la journée logique (coupure à 4 h), en heure locale.

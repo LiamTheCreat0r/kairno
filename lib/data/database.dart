@@ -19,7 +19,7 @@ class KairnoDatabase extends _$KairnoDatabase {
     : super(executor ?? driftDatabase(name: 'kairno'));
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -37,6 +37,8 @@ class KairnoDatabase extends _$KairnoDatabase {
       }
       // Version 3 : des tâches pour un jour précis.
       if (from < 3) await m.addColumn(habits, habits.onDay);
+      // Version 4 : un prénom dans le profil.
+      if (from < 4) await m.addColumn(settingsTable, settingsTable.name);
     },
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
   );

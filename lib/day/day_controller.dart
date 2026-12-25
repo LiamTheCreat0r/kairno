@@ -89,6 +89,7 @@ class DayController extends ChangeNotifier {
   List<Day> _past = const [];
   late Day _day;
   late DayState _state;
+  String? _name;
 
   /// Valeur d'avant, pour annuler un geste sans perdre le compte.
   final _before = <int, int>{};
@@ -431,6 +432,28 @@ class DayController extends ChangeNotifier {
     ].reversed.toList();
   }
 
+  // ---------- Le profil ----------
+
+  /// Le prénom, ou vide.
+  String get name => _name ?? '';
+
+  void rename(String name) {
+    final trimmed = name.trim();
+    if (trimmed == this.name) return;
+    _name = trimmed.isEmpty ? null : trimmed;
+    _save(() => _repository.saveName(_name));
+    notifyListeners();
+  }
+
+  /// Les journées depuis le départ, aujourd'hui compris.
+  int get dayCount => _past.length + 1;
+
+  /// Habitudes et tâches tenues depuis le départ, même retirées depuis.
+  int get heldCount => _logs.values
+      .expand((logs) => logs.values)
+      .where((log) => log.completedAt != null)
+      .length;
+
   // ---------- La scène ----------
 
   /// Le randonneur est assis au bivouac (annoncé par la scène). Sans scène,
@@ -488,6 +511,7 @@ class DayController extends ChangeNotifier {
       journal = await _repository.read();
     }
     if (_disposed) return;
+    _name = journal.name;
     _habits = journal.habits;
     _logs = {};
     for (final log in journal.logs) {

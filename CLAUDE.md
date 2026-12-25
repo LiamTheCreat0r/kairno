@@ -51,7 +51,7 @@ Rendue par `flutter_scene` (Flutter GPU). Portage en Dart du prototype Three.js 
 ## Architecture
 
 - La liste passe avant la montagne : Liam trouvait l'appli trop « jeu vidéo ». Ne pas remettre de 3D dans l'accueil
-- `lib/router.dart`, `lib/shell.dart` : trois onglets (go_router), gardés en vie. La scène ne se charge qu'à la première visite de Montagne ; `TickerMode` la met en pause quand un autre onglet la cache
+- `lib/router.dart`, `lib/shell.dart` : quatre onglets (go_router), gardés en vie. La scène ne se charge qu'à la première visite de Montagne ; `TickerMode` la met en pause quand un autre onglet la cache
 - `lib/today/` : l'accueil, avec les 14 prochains jours (`DayStrip`). La case tient l'habitude (ou compte un de plus, ou lance le minuteur), le reste de la ligne ouvre sa feuille
 - `lib/habit/` : créer et modifier une habitude ou une tâche
 - Une tâche d'un seul jour est une `Habit` avec `onDay` : `habits` ne la contient pas, `planned` oui. Pas faite, `_carryOver` la passe à aujourd'hui
@@ -67,6 +67,7 @@ Rendue par `flutter_scene` (Flutter GPU). Portage en Dart du prototype Three.js 
 - `lib/alerts/` : les notifications. `plannedAlerts` dit tout ce qui doit sonner d'après la journée, `AlertSync` met le téléphone d'accord à chaque changement, `PhoneAlerts` est seul à connaître `flutter_local_notifications`. Rien à programmer à la main ailleurs. Tests : `FakeAlerts`
 - `lib/update/` : les mises à jour depuis GitHub. `Updater` cherche une version plus récente (à l'ouverture, au plus toutes les 6 h) et mène l'installation, `Updates` est tout ce qui touche au réseau et au téléphone (`AndroidUpdates`, `UpdateChannel.kt` ; tests : `FakeUpdates`). Actif seulement en profile avec `KAIRNO_BUILD`, donné par l'action : un APK compilé sur le Mac ne propose rien
 - `lib/carnet/` : le relief est encore une image
+- `lib/profile/` : le prénom, les totaux depuis le départ, l'autorisation des rappels
 - `lib/scene/` : montre l'état, ne décide jamais des règles. Si elle ne charge pas, `DayController.sceneLost` laisse la journée se terminer sans elle
 - Le panneau de Montagne ne change de hauteur que quand un minuteur commence ou finit, pour ne pas redimensionner la scène en pleine marche.
 

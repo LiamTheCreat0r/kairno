@@ -98,12 +98,15 @@ void main() {
         "INSERT INTO days (date, status, seed) VALUES ('2026-12-21', 'storm', 1)",
       )
       ..execute('ALTER TABLE habits DROP COLUMN on_day')
+      ..execute('ALTER TABLE settings DROP COLUMN name')
       ..execute('PRAGMA user_version = 1');
 
     final upgraded = KairnoDatabase(NativeDatabase.opened(raw));
     final day = await upgraded.select(upgraded.days).getSingle();
     expect(day.status, DayStatus.halt);
     expect(await upgraded.select(upgraded.habits).get(), isEmpty);
+    final settings = await upgraded.select(upgraded.settingsTable).getSingle();
+    expect(settings.name, isNull);
     await upgraded.close();
   });
 }
